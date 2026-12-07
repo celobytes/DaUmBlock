@@ -223,6 +223,35 @@ details.acc[open] summary::after{content:"−"}
 .faq-item p{font-size:14px;color:var(--muted)}
 
 .list-clean{padding-left:20px;display:flex;flex-direction:column;gap:8px;margin-top:8px}
+
+/* Interactive DNS Setup Widget */
+.ip-toolbar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  background:var(--primary-soft);border:1px solid var(--border-strong);border-radius:14px;padding:12px 16px;margin-bottom:18px
+}
+.ip-toolbar label{font-size:14px;font-weight:800;color:#1b4322}
+.ip-input-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ip-input{
+  width:170px;min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid var(--border-strong);
+  background:#fff;color:var(--text);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:800
+}
+.ip-input:focus{outline:2px solid var(--primary-light);border-color:var(--primary)}
+.dns-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.dns-tab{
+  min-height:44px;padding:9px 16px;border-radius:12px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--muted);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.15s all
+}
+.dns-tab:hover{border-color:var(--border-strong);color:var(--text)}
+.dns-tab.active{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 4px 12px rgba(70,131,76,.22)}
+.dns-pane{display:none;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:20px}
+.dns-pane.active{display:block}
+.dns-pane h3{font-size:16.5px;font-weight:800;color:var(--text);margin-bottom:12px}
+.dns-steps{list-style:none;display:flex;flex-direction:column;gap:11px}
+.dns-steps li{display:flex;align-items:flex-start;gap:11px;font-size:14.5px;color:var(--muted)}
+.ds-n{width:25px;height:25px;border-radius:999px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.dns-tip{margin-top:14px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid var(--border-strong);font-size:13.5px;color:#1b4322}
+.test-strip{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
 footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
 
 .toast{
@@ -409,6 +438,94 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
     </div>
   </section>
 
+  <!-- STEP 5: INTERACTIVE DNS SETUP GUIDE (ROUTER / WINDOWS / ANDROID / IPHONE / SMART TV) -->
+  <section class="card" id="dns-guide-section">
+    <div class="card-title" id="t-dg-title">Passo 5: Ative o bloqueio nos aparelhos (Guia Interativo)</div>
+    <p class="card-sub" id="t-dg-sub">Digite o IP que apareceu no painel do DáUmBlock e escolha onde você quer configurar (se colocar no Roteador, já protege a casa inteira de uma vez):</p>
+
+    <div class="ip-toolbar">
+      <label for="dns-ip-input" id="t-dg-iplbl">Seu IP do DáUmBlock (Porta 53):</label>
+      <div class="ip-input-row">
+        <input id="dns-ip-input" class="ip-input" type="text" value="192.168.1.53" placeholder="192.168.1.53" oninput="updateDynIp()">
+        <button type="button" class="copy-btn" style="min-height:42px;padding:8px 14px;font-size:13.5px" onclick="copyDynIp()" id="t-dg-copy">Copiar IP</button>
+      </div>
+    </div>
+
+    <div class="dns-tabs" role="tablist">
+      <button type="button" class="dns-tab active" id="dt-router" onclick="setDnsTab('router')">Roteador (Casa Toda)</button>
+      <button type="button" class="dns-tab" id="dt-windows" onclick="setDnsTab('windows')">Windows 10 / 11</button>
+      <button type="button" class="dns-tab" id="dt-android" onclick="setDnsTab('android')">Android</button>
+      <button type="button" class="dns-tab" id="dt-ios" onclick="setDnsTab('ios')">iPhone / iPad</button>
+      <button type="button" class="dns-tab" id="dt-tv" onclick="setDnsTab('tv')">Smart TV</button>
+    </div>
+
+    <!-- Pane: Router -->
+    <div class="dns-pane active" id="dp-router">
+      <h3 id="t-dr-h">Configurar no Roteador (protege todos os celulares, PCs e TVs automaticamente)</h3>
+      <ol class="dns-steps">
+        <li><span class="ds-n">1</span><span id="t-dr-1">Abra o painel do seu roteador no navegador — geralmente <span class="code">http://192.168.1.1</span> ou <span class="code">http://192.168.0.1</span> (o endereço e a senha ficam na etiqueta embaixo do roteador).</span></li>
+        <li><span class="ds-n">2</span><span id="t-dr-2">Entre em <strong>Rede / LAN → Servidor DHCP</strong> (em alguns roteadores aparece como <em>Configurações de LAN</em> ou <em>DHCP</em>).</span></li>
+        <li><span class="ds-n">3</span><span id="t-dr-3">No campo <strong>DNS Primário</strong>, coloque <span class="code dyn-ip">192.168.1.53</span> (Porta 53). Deixe o <strong>DNS Secundário em branco</strong> (ou repita <span class="code dyn-ip">192.168.1.53</span>) para nenhum anúncio vazar.</span></li>
+        <li><span class="ds-n">4</span><span id="t-dr-4">Clique em <strong>Salvar</strong> e desconecte/reconecte o Wi-Fi dos aparelhos (ou reinicie o roteador). Pronto!</span></li>
+      </ol>
+      <div class="dns-tip" id="t-dr-tip"><strong>Dica para leigos:</strong> alguns roteadores de operadora bloqueiam a troca do DNS. Se o seu não deixar alterar, use as abas ao lado para colocar direto no Windows, Android, iPhone ou Smart TV!</div>
+    </div>
+
+    <!-- Pane: Windows -->
+    <div class="dns-pane" id="dp-windows">
+      <h3 id="t-dw-h">Configurar no Windows 10 / 11</h3>
+      <ol class="dns-steps">
+        <li><span class="ds-n">1</span><span id="t-dw-1">Aperte a tecla Windows, abra <strong>Configurações → Rede e Internet → Wi-Fi</strong> (ou <strong>Ethernet</strong> se usar cabo) e clique em <strong>Propriedades</strong> da sua rede.</span></li>
+        <li><span class="ds-n">2</span><span id="t-dw-2">Em <strong>Atribuição de servidor DNS</strong>, clique em <strong>Editar</strong>, mude de <em>Automático</em> para <strong>Manual</strong> e ligue a chave <strong>IPv4</strong>.</span></li>
+        <li><span class="ds-n">3</span><span id="t-dw-3">Em <strong>DNS preferencial</strong>, digite <span class="code dyn-ip">192.168.1.53</span>, deixe o DNS alternativo vazio e clique em <strong>Salvar</strong>.</span></li>
+      </ol>
+      <div class="dns-tip" id="t-dw-tip"><strong>Dica do navegador:</strong> no Chrome/Edge, abra <em>Configurações → Privacidade e segurança → Segurança</em> e confira se "Usar DNS seguro" está usando o provedor do sistema (ou desligado), senão o navegador pula o bloqueador.</div>
+    </div>
+
+    <!-- Pane: Android -->
+    <div class="dns-pane" id="dp-android">
+      <h3 id="t-da-h">Configurar no Celular Android</h3>
+      <ol class="dns-steps">
+        <li><span class="ds-n">1</span><span id="t-da-1">Abra <strong>Configurações → Wi-Fi</strong>, toque na engrenagem ao lado da sua rede Wi-Fi e depois no ícone de <strong>lápis (Editar)</strong>.</span></li>
+        <li><span class="ds-n">2</span><span id="t-da-2">Toque em <strong>Opções avançadas</strong> e mude <strong>Configurações de IP</strong> de <em>DHCP</em> para <strong>Estático</strong>.</span></li>
+        <li><span class="ds-n">3</span><span id="t-da-3">Role até <strong>DNS 1</strong>, apague o número antigo e digite <span class="code dyn-ip">192.168.1.53</span>. Apague o <strong>DNS 2</strong> (ou repita <span class="code dyn-ip">192.168.1.53</span>) e toque em <strong>Salvar</strong>.</span></li>
+      </ol>
+      <div class="dns-tip" id="t-da-tip"><strong>Importante no Android:</strong> vá em <em>Configurações → Rede e Internet → DNS Privado</em> e deixe em <strong>Desativado</strong> (ou Automático). Se estiver configurado para outro provedor (ex.: dns.google), o celular ignora o DáUmBlock.</div>
+    </div>
+
+    <!-- Pane: iOS -->
+    <div class="dns-pane" id="dp-ios">
+      <h3 id="t-di-h">Configurar no iPhone / iPad (iOS)</h3>
+      <ol class="dns-steps">
+        <li><span class="ds-n">1</span><span id="t-di-1">Abra <strong>Ajustes → Wi-Fi</strong> e toque no ícone azul <strong>(i)</strong> ao lado da rede da sua casa.</span></li>
+        <li><span class="ds-n">2</span><span id="t-di-2">Role até <strong>Configurar DNS</strong> e mude de <em>Automático</em> para <strong>Manual</strong>.</span></li>
+        <li><span class="ds-n">3</span><span id="t-di-3">Toque no botão vermelho <strong>−</strong> para apagar os IPs antigos, toque em <strong>Adicionar Servidor</strong>, digite <span class="code dyn-ip">192.168.1.53</span> e toque em <strong>Salvar</strong>.</span></li>
+      </ol>
+      <div class="dns-tip" id="t-di-tip"><strong>Tudo certo no iPhone!</strong> Se tiver iCloud Private Relay ativado no Safari, alguns anúncios dentro do Safari podem passar por ele; nos apps e demais sites o bloqueio já funciona na hora.</div>
+    </div>
+
+    <!-- Pane: Smart TV -->
+    <div class="dns-pane" id="dp-tv">
+      <h3 id="t-dt-h">Configurar na Smart TV (Samsung / LG / Android TV)</h3>
+      <ol class="dns-steps">
+        <li><span class="ds-n">1</span><span id="t-dt-1">Abra <strong>Configurações → Geral → Rede → Status da Rede → Configurações IP</strong> (o nome varia pouco entre marcas).</span></li>
+        <li><span class="ds-n">2</span><span id="t-dt-2">Mude <strong>Configuração DNS</strong> de <em>Obter automaticamente</em> para <strong>Digitar manualmente</strong>.</span></li>
+        <li><span class="ds-n">3</span><span id="t-dt-3">Digite <span class="code dyn-ip">192.168.1.53</span> e confirme em <strong>OK / Salvar</strong>.</span></li>
+      </ol>
+      <div class="dns-tip" id="t-dt-tip"><strong>Dica:</strong> na aba <em>Privacidade &amp; Listas</em> do painel do DáUmBlock, você também pode ligar o filtro <strong>Smart TVs (LG / Roku / Samsung)</strong> para bloquear anúncios da tela inicial da TV!</div>
+    </div>
+
+    <div class="test-strip">
+      <span id="t-dg-test">Acesse o painel de controle do DáUmBlock pelo navegador para ver os bloqueios ao vivo:</span>
+      <span class="copy-wrap">
+        <span class="code" id="panel-url-chip">http://192.168.1.53</span>
+        <button type="button" class="copy-btn" onclick="copyText('http://' + getCurIp())" data-copy-lbl>Copiar</button>
+        <span class="code">http://daumblock.local</span>
+        <button type="button" class="copy-btn" onclick="copyText('http://daumblock.local')" data-copy-lbl>Copiar</button>
+      </span>
+    </div>
+  </section>
+
   <!-- COLLAPSIBLE TROUBLESHOOTING -->
   <details class="acc" id="faq-acc">
     <summary id="t-faq-sum">Solução de problemas (BOOT / RST, cabo USB e reset de fábrica)</summary>
@@ -512,6 +629,38 @@ const I18N = {
     't-m4-d':'Anote o IP final do DáUmBlock e coloque esse número como <strong>DNS Primário (Porta 53)</strong> no seu roteador (ou direto no Wi-Fi do celular/PC/TV).',
     't-ipf-t':'Por que é muito importante ativar o IP Fixo (Estático)?',
     't-ipf-d':'No modo automático (DHCP), se faltar luz ou o roteador reiniciar ele pode entregar outro IP para o ESP32 — e os aparelhos da casa perdem o DNS até você reconfigurar tudo. Com o <strong>IP Fixo ativado</strong>, o DáUmBlock mantém sempre o mesmo endereço (como <span class="code">192.168.1.53</span>) rodando 24/7 sem falhas.',
+    't-dg-title':'Passo 5: Ative o bloqueio nos aparelhos (Guia Interativo)',
+    't-dg-sub':'Digite o IP que apareceu no painel do DáUmBlock e escolha onde você quer configurar (se colocar no Roteador, já protege a casa inteira de uma vez):',
+    't-dg-iplbl':'Seu IP do DáUmBlock (Porta 53):',
+    't-dg-copy':'Copiar IP',
+    'dt-router':'Roteador (Casa Toda)','dt-windows':'Windows 10 / 11','dt-android':'Android','dt-ios':'iPhone / iPad','dt-tv':'Smart TV',
+    't-dr-h':'Configurar no Roteador (protege todos os celulares, PCs e TVs automaticamente)',
+    't-dr-1':'Abra o painel do seu roteador no navegador — geralmente <span class="code">http://192.168.1.1</span> ou <span class="code">http://192.168.0.1</span> (o endereço e a senha ficam na etiqueta embaixo do roteador).',
+    't-dr-2':'Entre em <strong>Rede / LAN → Servidor DHCP</strong> (em alguns roteadores aparece como <em>Configurações de LAN</em> ou <em>DHCP</em>).',
+    't-dr-3':'No campo <strong>DNS Primário</strong>, coloque <span class="code dyn-ip">192.168.1.53</span> (Porta 53). Deixe o <strong>DNS Secundário em branco</strong> (ou repita <span class="code dyn-ip">192.168.1.53</span>) para nenhum anúncio vazar.',
+    't-dr-4':'Clique em <strong>Salvar</strong> e desconecte/reconecte o Wi-Fi dos aparelhos (ou reinicie o roteador). Pronto!',
+    't-dr-tip':'<strong>Dica para leigos:</strong> alguns roteadores de operadora bloqueiam a troca do DNS. Se o seu não deixar alterar, use as abas ao lado para colocar direto no Windows, Android, iPhone ou Smart TV!',
+    't-dw-h':'Configurar no Windows 10 / 11',
+    't-dw-1':'Aperte a tecla Windows, abra <strong>Configurações → Rede e Internet → Wi-Fi</strong> (ou <strong>Ethernet</strong> se usar cabo) e clique em <strong>Propriedades</strong> da sua rede.',
+    't-dw-2':'Em <strong>Atribuição de servidor DNS</strong>, clique em <strong>Editar</strong>, mude de <em>Automático</em> para <strong>Manual</strong> e ligue a chave <strong>IPv4</strong>.',
+    't-dw-3':'Em <strong>DNS preferencial</strong>, digite <span class="code dyn-ip">192.168.1.53</span>, deixe o DNS alternativo vazio e clique em <strong>Salvar</strong>.',
+    't-dw-tip':'<strong>Dica do navegador:</strong> no Chrome/Edge, abra <em>Configurações → Privacidade e segurança → Segurança</em> e confira se "Usar DNS seguro" está usando o provedor do sistema (ou desligado), senão o navegador pula o bloqueador.',
+    't-da-h':'Configurar no Celular Android',
+    't-da-1':'Abra <strong>Configurações → Wi-Fi</strong>, toque na engrenagem ao lado da sua rede Wi-Fi e depois no ícone de <strong>lápis (Editar)</strong>.',
+    't-da-2':'Toque em <strong>Opções avançadas</strong> e mude <strong>Configurações de IP</strong> de <em>DHCP</em> para <strong>Estático</strong>.',
+    't-da-3':'Role até <strong>DNS 1</strong>, apague o número antigo e digite <span class="code dyn-ip">192.168.1.53</span>. Apague o <strong>DNS 2</strong> (ou repita <span class="code dyn-ip">192.168.1.53</span>) e toque em <strong>Salvar</strong>.',
+    't-da-tip':'<strong>Importante no Android:</strong> vá em <em>Configurações → Rede e Internet → DNS Privado</em> e deixe em <strong>Desativado</strong> (ou Automático). Se estiver configurado para outro provedor (ex.: dns.google), o celular ignora o DáUmBlock.',
+    't-di-h':'Configurar no iPhone / iPad (iOS)',
+    't-di-1':'Abra <strong>Ajustes → Wi-Fi</strong> e toque no ícone azul <strong>(i)</strong> ao lado da rede da sua casa.',
+    't-di-2':'Role até <strong>Configurar DNS</strong> e mude de <em>Automático</em> para <strong>Manual</strong>.',
+    't-di-3':'Toque no botão vermelho <strong>−</strong> para apagar os IPs antigos, toque em <strong>Adicionar Servidor</strong>, digite <span class="code dyn-ip">192.168.1.53</span> e toque em <strong>Salvar</strong>.',
+    't-di-tip':'<strong>Tudo certo no iPhone!</strong> Se tiver iCloud Private Relay ativado no Safari, alguns anúncios dentro do Safari podem passar por ele; nos apps e demais sites o bloqueio já funciona na hora.',
+    't-dt-h':'Configurar na Smart TV (Samsung / LG / Android TV)',
+    't-dt-1':'Abra <strong>Configurações → Geral → Rede → Status da Rede → Configurações IP</strong> (o nome varia pouco entre marcas).',
+    't-dt-2':'Mude <strong>Configuração DNS</strong> de <em>Obter automaticamente</em> para <strong>Digitar manualmente</strong>.',
+    't-dt-3':'Digite <span class="code dyn-ip">192.168.1.53</span> e confirme em <strong>OK / Salvar</strong>.',
+    't-dt-tip':'<strong>Dica:</strong> na aba <em>Privacidade &amp; Listas</em> do painel do DáUmBlock, você também pode ligar o filtro <strong>Smart TVs (LG / Roku / Samsung)</strong> para bloquear anúncios da tela inicial da TV!',
+    't-dg-test':'Acesse o painel de controle do DáUmBlock pelo navegador para ver os bloqueios ao vivo:',
     't-faq-sum':'Solução de problemas (BOOT / RST, cabo USB e reset de fábrica)',
     't-q1':'A porta não aparece ou falha na hora de conectar (Modo BOOT/RST)','t-a1':'1) Use um cabo USB de dados (cabos só de carga não transferem dados). 2) Feche o Arduino IDE ou qualquer Monitor Serial aberto. 3) Se ainda falhar ao conectar, segure o botão <strong>BOOT</strong>, dê um toque rápido em <strong>RST</strong>, solte <strong>RST</strong> e depois solte <strong>BOOT</strong> — e clique em Instalar novamente.',
     't-q2':'Não consigo abrir http://192.168.4.1 pelo celular','t-a2':'Desative o 4G/5G temporariamente enquanto estiver no Wi-Fi <span class="code">DáUmBlock-Setup</span> e confira se digitou <span class="code">http://</span> (sem "s") antes de <span class="code">192.168.4.1</span>.',
@@ -564,6 +713,38 @@ const I18N = {
     't-m4-d':'Note DáUmBlock\'s LAN IP and set it as <strong>Primary DNS (Port 53)</strong> in your router (or directly on your phone/PC/TV Wi-Fi).',
     't-ipf-t':'Why is enabling Static IP so important?',
     't-ipf-d':'With automatic DHCP, a power outage or router reboot can assign a different IP to the ESP32 — breaking DNS across your home until reconfigured. With <strong>Static IP enabled</strong>, DáUmBlock always keeps the same address (such as <span class="code">192.168.1.53</span>) 24/7.',
+    't-dg-title':'Step 5: Enable ad blocking on your devices (Interactive Guide)',
+    't-dg-sub':'Enter your DáUmBlock IP below and choose your device (setting it on your Router protects the entire home at once):',
+    't-dg-iplbl':'Your DáUmBlock IP (Port 53):',
+    't-dg-copy':'Copy IP',
+    'dt-router':'Router (Whole Home)','dt-windows':'Windows 10 / 11','dt-android':'Android','dt-ios':'iPhone / iPad','dt-tv':'Smart TV',
+    't-dr-h':'Router Setup (protects every phone, PC &amp; TV automatically)',
+    't-dr-1':'Open your router admin page in a browser — usually <span class="code">http://192.168.1.1</span> or <span class="code">http://192.168.0.1</span> (address &amp; password are on the sticker under the router).',
+    't-dr-2':'Go to <strong>Network / LAN → DHCP Server</strong> (sometimes called <em>LAN Settings</em> or <em>DHCP</em>).',
+    't-dr-3':'Set <strong>Primary DNS</strong> to <span class="code dyn-ip">192.168.1.53</span> (Port 53). Leave <strong>Secondary DNS blank</strong> (or repeat <span class="code dyn-ip">192.168.1.53</span>) so ads cannot bypass it.',
+    't-dr-4':'Click <strong>Save</strong> and reconnect Wi-Fi on your devices (or reboot the router). Done!',
+    't-dr-tip':'<strong>Beginner tip:</strong> some ISP-locked routers do not let you change DNS. If yours locks DHCP DNS, use the tabs above to set it directly on Windows, Android, iPhone, or Smart TV!',
+    't-dw-h':'Windows 10 / 11 Setup',
+    't-dw-1':'Press the Windows key, open <strong>Settings → Network &amp; internet → Wi-Fi</strong> (or <strong>Ethernet</strong>) and click your network <strong>Properties</strong>.',
+    't-dw-2':'Next to <strong>DNS server assignment</strong>, click <strong>Edit</strong>, switch from <em>Automatic</em> to <strong>Manual</strong>, and turn on <strong>IPv4</strong>.',
+    't-dw-3':'In <strong>Preferred DNS</strong>, enter <span class="code dyn-ip">192.168.1.53</span>, leave Alternate DNS blank, and click <strong>Save</strong>.',
+    't-dw-tip':'<strong>Browser tip:</strong> in Chrome/Edge, check <em>Settings → Privacy and security → Security</em> and ensure "Use secure DNS" uses your OS default (or is off), otherwise the browser bypasses local DNS.',
+    't-da-h':'Android Phone Setup',
+    't-da-1':'Open <strong>Settings → Wi-Fi</strong>, tap the gear icon next to your Wi-Fi, then tap the <strong>pencil (Edit)</strong> icon.',
+    't-da-2':'Tap <strong>Advanced options</strong> and switch <strong>IP settings</strong> from <em>DHCP</em> to <strong>Static</strong>.',
+    't-da-3':'Scroll to <strong>DNS 1</strong>, enter <span class="code dyn-ip">192.168.1.53</span>, clear <strong>DNS 2</strong> (or repeat <span class="code dyn-ip">192.168.1.53</span>), and tap <strong>Save</strong>.',
+    't-da-tip':'<strong>Important on Android:</strong> go to <em>Settings → Network &amp; internet → Private DNS</em> and set it to <strong>Off</strong> (or Automatic). If locked to another DNS provider, Android ignores DáUmBlock.',
+    't-di-h':'iPhone / iPad (iOS) Setup',
+    't-di-1':'Open <strong>Settings → Wi-Fi</strong> and tap the blue <strong>(i)</strong> icon next to your home network.',
+    't-di-2':'Scroll down to <strong>Configure DNS</strong> and switch from <em>Automatic</em> to <strong>Manual</strong>.',
+    't-di-3':'Tap the red <strong>−</strong> button to remove old DNS servers, tap <strong>Add Server</strong>, type <span class="code dyn-ip">192.168.1.53</span>, and tap <strong>Save</strong>.',
+    't-di-tip':'<strong>Ready on iPhone!</strong> Apps and browsers now filter ads through DáUmBlock automatically.',
+    't-dt-h':'Smart TV Setup (Samsung / LG / Android TV)',
+    't-dt-1':'Open <strong>Settings → General → Network → Network Status → IP Settings</strong> (exact wording varies slightly by brand).',
+    't-dt-2':'Switch <strong>DNS Setting</strong> from <em>Get automatically</em> to <strong>Enter manually</strong>.',
+    't-dt-3':'Enter <span class="code dyn-ip">192.168.1.53</span> and press <strong>OK / Save</strong>.',
+    't-dt-tip':'<strong>Tip:</strong> inside DáUmBlock\'s <em>Privacy &amp; Lists</em> tab, enable the <strong>Smart TVs (LG / Roku / Samsung)</strong> tracker filter to also block TV home-screen ads!',
+    't-dg-test':'Open the DáUmBlock dashboard in your browser to watch blocked requests live:',
     't-faq-sum':'Troubleshooting (BOOT / RST, USB data cable & factory reset)',
     't-q1':'Port does not appear or fails to connect (BOOT/RST mode)','t-a1':'1) Use a USB data cable (charge-only cables cannot transfer data). 2) Close Arduino IDE or any Serial Monitor. 3) If it still fails, hold <strong>BOOT</strong>, tap <strong>RST</strong> once, release <strong>RST</strong>, then release <strong>BOOT</strong>, and click Install again.',
     't-q2':'Cannot open http://192.168.4.1 on my phone','t-a2':'Temporarily disable mobile data (4G/5G) while connected to <span class="code">DáUmBlock-Setup</span> and make sure the address starts with <span class="code">http://</span> (no "s").',
@@ -643,6 +824,25 @@ const obs = new MutationObserver(()=>{
 });
 obs.observe(document.body, { childList:true, subtree:true });
 
+function getCurIp(){
+  const inp = document.getElementById('dns-ip-input');
+  const raw = inp ? inp.value.trim() : '192.168.1.53';
+  return raw || '192.168.1.53';
+}
+function updateDynIp(){
+  const ip = getCurIp();
+  document.querySelectorAll('.dyn-ip').forEach(el=>{ el.textContent = ip; });
+  const chip = document.getElementById('panel-url-chip');
+  if(chip) chip.textContent = 'http://' + ip;
+}
+function copyDynIp(){ copyText(getCurIp()); }
+function setDnsTab(tab){
+  ['router','windows','android','ios','tv'].forEach(k=>{
+    document.getElementById('dt-' + k).classList.toggle('active', k === tab);
+    document.getElementById('dp-' + k).classList.toggle('active', k === tab);
+  });
+}
+
 function setLang(lang){
   curLang = lang;
   document.documentElement.lang = (lang === 'pt') ? 'pt-BR' : 'en';
@@ -653,6 +853,9 @@ function setLang(lang){
     const el = document.getElementById(id);
     if(el) el.innerHTML = dict[id];
   });
+  const copyLbl = (lang === 'pt') ? 'Copiar' : 'Copy';
+  document.querySelectorAll('[data-copy-lbl]').forEach(b=>{ b.textContent = copyLbl; });
+  updateDynIp();
   setInstallState(curState);
 }
 </script>
