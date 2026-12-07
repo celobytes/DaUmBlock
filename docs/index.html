@@ -94,7 +94,7 @@ p{max-width:65ch}
 .state-chip:hover,.state-chip.active{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
 
 /* Install Action Area */
-.install-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:18px;background:var(--surface-2);border:1.5px dashed var(--border-strong);border-radius:18px}
+.install-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:20px;margin-top:20px;background:rgba(255,255,255,.88);border:1.5px dashed var(--border-strong);border-radius:18px}
 esp-web-install-button{
   --esp-tools-button-color:#48844e;
   --esp-tools-button-text-color:#ffffff;
@@ -175,6 +175,25 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:28px}
       <span class="ds-pill" id="t-split-pc">1. Computador (Chrome ou Edge + Cabo USB): grava a placa</span>
       <span class="ds-pill" id="t-split-mob">2. Celular ou PC: configura o Wi-Fi em segundos</span>
     </div>
+
+    <!-- Informative Install Button (Top Hero) -->
+    <div class="install-box">
+      <esp-web-install-button id="esp-installer" manifest="manifest.json">
+        <button slot="activate" class="install-btn" onclick="onInstallClicked()">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="t-install-label">Instalar DáUmBlock agora (via USB no PC)</span>
+        </button>
+        <span slot="unsupported" class="note-pill" id="t-unsup">Para gravar na placa (etapas 1 a 3), abra esta página no Google Chrome ou Microsoft Edge em um computador. Depois de gravar, você configura o Wi-Fi pelo celular!</span>
+        <span slot="not-allowed" class="note-pill" id="t-notall">Esta página precisa estar em HTTPS (GitHub Pages) para acessar a porta USB.</span>
+      </esp-web-install-button>
+
+      <div class="port-hint" id="t-port-hint">
+        Selecione a porta que aparece quando você conecta o ESP32 — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>
+      </div>
+      <p class="quick-err-bar" id="t-quick-err">
+        Não abriu a porta? Feche o Monitor Serial/Arduino IDE, teste outro cabo USB de dados e confira o Gerenciador de Dispositivos.
+      </p>
+    </div>
   </section>
 
   <!-- SECTION 1: COMPATIBILITY BEFORE BUTTON -->
@@ -232,7 +251,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:28px}
       <div class="st-panel-body">
         <span class="st-badge" id="st-badge">Aguardando conexão</span>
         <strong id="st-title">Conecte o ESP32-C3 Super Mini no USB do computador</strong>
-        <p id="st-desc">Depois de plugar o cabo de dados, clique no botão verde abaixo. Em seguida vai abrir uma janela pedindo para escolher a porta da placa.</p>
+        <p id="st-desc">Depois de plugar o cabo de dados, clique no botão verde lá no topo da página. Em seguida vai abrir uma janela pedindo para escolher a porta da placa.</p>
         <div class="state-switch">
           <button type="button" class="state-chip active" id="chip-wait" onclick="setInstallState('wait')">1. Aguardando</button>
           <button type="button" class="state-chip" id="chip-detect" onclick="setInstallState('detect')">2. Placa detectada</button>
@@ -241,25 +260,6 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:28px}
           <button type="button" class="state-chip" id="chip-err" onclick="setInstallState('err')">Erro na porta?</button>
         </div>
       </div>
-    </div>
-
-    <!-- Informative Install Button -->
-    <div class="install-box">
-      <esp-web-install-button id="esp-installer" manifest="manifest.json">
-        <button slot="activate" class="install-btn" onclick="onInstallClicked()">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span id="t-install-label">Instalar DáUmBlock agora (via USB no PC)</span>
-        </button>
-        <span slot="unsupported" class="note-pill" id="t-unsup">Para gravar na placa (etapas 1 a 3), abra esta página no Google Chrome ou Microsoft Edge em um computador. Depois de gravar, você configura o Wi-Fi pelo celular!</span>
-        <span slot="not-allowed" class="note-pill" id="t-notall">Esta página precisa estar em HTTPS (GitHub Pages) para acessar a porta USB.</span>
-      </esp-web-install-button>
-
-      <div class="port-hint" id="t-port-hint">
-        Selecione a porta que aparece quando você conecta o ESP32 — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>
-      </div>
-      <p class="quick-err-bar" id="t-quick-err">
-        Não abriu a porta? Feche o Monitor Serial/Arduino IDE, teste outro cabo USB de dados e confira o Gerenciador de Dispositivos.
-      </p>
     </div>
 
     <!-- Port Help Accordion -->
@@ -358,14 +358,14 @@ let curState = 'wait';
 
 const STATES = {
   pt: {
-    wait:   { cls:'st-wait',   step:1, badge:'Aguardando conexão',            title:'Conecte o ESP32-C3 Super Mini no USB do computador',          desc:'Use um cabo USB de dados e clique no botão verde abaixo. Em seguida aparecerá uma janela pedindo para escolher a porta da placa.' },
+    wait:   { cls:'st-wait',   step:1, badge:'Aguardando conexão',            title:'Conecte o ESP32-C3 Super Mini no USB do computador',          desc:'Use um cabo USB de dados e clique no botão verde lá no topo da página. Em seguida aparecerá uma janela pedindo para escolher a porta da placa.' },
     detect: { cls:'st-detect', step:2, badge:'Placa detectada / Escolha a porta', title:'Selecione a porta do ESP32-C3 e clique em Conectar',     desc:'Na lista do navegador, clique em "USB JTAG/serial debug unit (COM4)" (ou a nova porta COM que apareceu ao plugar) e confirme.' },
     flash:  { cls:'st-flash',  step:3, badge:'Gravando firmware...',          title:'Instalando o DáUmBlock no seu ESP32-C3 (~15 segundos)',       desc:'Mantenha o cabo firme e não feche esta aba até aparecer a mensagem de conclusão.' },
     done:   { cls:'st-done',   step:4, badge:'Instalação concluída!',         title:'Pronto! Agora configure o Wi-Fi pelo celular ou PC',          desc:'Conecte na rede Wi-Fi "DáUmBlock-Setup", abra http://192.168.4.1 no navegador, crie sua senha e lembre-se de ativar o IP Fixo.' },
     err:    { cls:'st-err',    step:2, badge:'Não foi possível abrir a porta', title:'A porta COM está ocupada, sem driver ou o cabo só carrega energia', desc:'Próximos passos: 1) Feche Arduino IDE / Monitor Serial; 2) Troque para outro cabo USB de dados; 3) Confira "Portas (COM e LPT)" no Gerenciador de Dispositivos; 4) Se precisar, veja o procedimento BOOT/RST em Solução de Problemas abaixo.' }
   },
   en: {
-    wait:   { cls:'st-wait',   step:1, badge:'Waiting for connection',        title:'Plug your ESP32-C3 Super Mini into your PC USB port',         desc:'Use a USB data cable and click the green button below. Your browser will ask you to pick the serial port.' },
+    wait:   { cls:'st-wait',   step:1, badge:'Waiting for connection',        title:'Plug your ESP32-C3 Super Mini into your PC USB port',         desc:'Use a USB data cable and click the green button at the top of this page. Your browser will ask you to pick the serial port.' },
     detect: { cls:'st-detect', step:2, badge:'Board detected / Select port',  title:'Choose the ESP32-C3 port and click Connect',                  desc:'In the browser popup, select "USB JTAG/serial debug unit (COM4)" (or the new COM port that appeared) and confirm.' },
     flash:  { cls:'st-flash',  step:3, badge:'Flashing firmware...',          title:'Installing DáUmBlock on your ESP32-C3 (~15 seconds)',         desc:'Keep the USB cable steady and do not close this tab until installation completes.' },
     done:   { cls:'st-done',   step:4, badge:'Installation complete!',        title:'All set! Now configure Wi-Fi from your phone or PC',          desc:'Join the "DáUmBlock-Setup" Wi-Fi network, open http://192.168.4.1 in your browser, create your password, and enable Static IP.' },
