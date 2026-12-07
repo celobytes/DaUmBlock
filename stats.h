@@ -23,7 +23,8 @@ enum QueryStatus : uint8_t {
   QS_BLOCKED_NATIVE   = 6,
   QS_BLOCKED_CATEGORY = 7,
   QS_SAFE_REDIRECT    = 8, // YouTube Restricted Mode / SafeSearch Forced
-  QS_BLOCKED_BEDTIME  = 9  // Bedtime / Study Schedule Block
+  QS_BLOCKED_BEDTIME  = 9, // Bedtime / Study Schedule Block
+  QS_LOCAL_DNS        = 10 // Custom Local DNS Record (A / AAAA)
 };
 
 inline bool isBlockedStatus(uint8_t s) {
