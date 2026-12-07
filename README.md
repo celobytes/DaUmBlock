@@ -9,24 +9,88 @@
 </p>
 
 <p align="center">
-  <a href="#one-click-web-installer-no-coding-required"><strong>One-Click Web Installer</strong></a> &bull;
-  <a href="#features">Features</a> &bull;
-  <a href="#first-time-setup">First-Time Setup</a> &bull;
-  <a href="#building-from-source-arduino-ide">Build from Source</a>
+  <a href="https://celobytes.github.io/DaUmBlock/"><strong>Open 1-Click Web Installer</strong></a> &bull;
+  <a href="#hardware-compatibility">Compatibility</a> &bull;
+  <a href="#4-step-guided-setup-no-coding-required">4-Step Setup</a> &bull;
+  <a href="#troubleshooting">Troubleshooting</a> &bull;
+  <a href="#features">Features</a>
 </p>
 
 ---
 
-## One-Click Web Installer (No Coding Required)
+## One-Click Web Installer (Computer + Phone)
 
-Anyone can install **DáUmBlock** directly from Google Chrome or Microsoft Edge in **under 30 seconds** — no Arduino IDE, no Python, no programming needed!
+- **Steps 1–3 (Computer):** Flash the firmware directly from **Google Chrome** or **Microsoft Edge** at **https://celobytes.github.io/DaUmBlock/** — no Arduino IDE, no Python, and no programming needed.
+- **Step 4 (Phone or PC):** Configure your home Wi-Fi in seconds right from your smartphone.
 
-1. Enable **GitHub Pages** on your repository (*Settings → Pages → Source: `Deploy from a branch` → Branch `main`, folder `/docs`*).
-2. Open your GitHub Pages installer link in **Chrome** or **Edge**.
-3. Plug your **ESP32-C3 Super Mini** into your PC using a **USB data cable**.
-4. Click **Install DáUmBlock**, choose the USB port, and wait ~15 seconds. Done!
+---
 
-> **Tip:** If your board does not appear or fails to connect, hold the **BOOT** button on the ESP32-C3, tap **RST**, release **RST**, and then release **BOOT**.
+## Hardware Compatibility
+
+DáUmBlock is designed specifically for the **ESP32-C3 Super Mini (4 MB Flash)**:
+
+<p align="center">
+  <img src="docs/assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Compatibility Diagram" width="420" />
+</p>
+
+1. **USB-C port** (connects to your PC with a USB **data** cable)
+2. **Red Wi-Fi chip antenna**
+3. **BOOT button** (left of USB-C)
+4. **RST button** (right of USB-C)
+5. **ESP32-C3 chip (4 MB Flash)**
+6. **Blue status LED (GPIO 8)**
+
+> **How to confirm 4 MB Flash:** Almost all ESP32-C3 Super Mini boards sold today include **4 MB of built-in Flash**. Check that your board listing/label says **ESP32-C3 SuperMini 4MB** — the Web Installer also checks Flash size automatically before writing.
+
+---
+
+## 4-Step Guided Setup (No Coding Required)
+
+### Step 1 — Connect the Board (PC)
+Plug your **ESP32-C3 Super Mini** into your computer using a **USB data cable** *(thin charge-only cables will not show a serial port)*.
+
+### Step 2 — Select the Serial Port
+Open **https://celobytes.github.io/DaUmBlock/** in Chrome or Edge, click **Install DáUmBlock now**, and select the port that appears when you plug in the board — usually named **`USB JTAG/serial debug unit (COM4)`** *(your COM number may differ)*:
+
+<p align="center">
+  <img src="docs/assets/port-picker-win.svg" alt="Selecting the ESP32-C3 COM Port in Browser" width="420" />
+</p>
+
+- **Not sure which port to pick?** Unplug the ESP32, click Install to see existing ports, close it, plug the ESP32 back in, and pick the **new port** that appeared (or check Windows *Device Manager → Ports (COM & LPT)*).
+- **Port failed to open?** Close Arduino IDE or any Serial Monitor, try a different USB data cable, and check Device Manager.
+
+### Step 3 — Flash the Firmware
+Click **Connect** → **Install DáUmBlock** and wait about **15 seconds** until installation finishes.
+
+### Step 4 — Configure Wi-Fi from Your Phone (or PC)
+
+<p align="center">
+  <img src="docs/assets/setup-phone-flow.svg" alt="Phone Wi-Fi Setup Flow" width="600" />
+</p>
+
+1. Once flashing completes, power the ESP32-C3 (you can even plug it into a regular USB charger). Its blue LED blinks slowly.
+2. On your **phone** (or PC), join the temporary Wi-Fi network named **`DáUmBlock-Setup`** *(no initial password)*.
+3. Open Chrome/Safari and type **`http://192.168.4.1`** *(uses standard HTTP port **80** — just type `http://192.168.4.1` cleanly without `https`)*.
+4. **Account:** Create your admin username and password.
+5. **Home Wi-Fi + Static IP:** Pick your **2.4 GHz** home Wi-Fi network *(ESP32 does not support 5 GHz)*, enter your router password, and **enable Static IP** (e.g., `192.168.1.53`).
+6. **Whole-Home Protection (DNS Port 53):** Note DáUmBlock's IP and set it as **Primary DNS (Port 53)** in your home router's DHCP settings (or directly on your phone, PC, or Smart TV Wi-Fi).
+
+> ### Why is enabling Static IP so important?
+> If you leave DHCP (automatic IP) enabled, a power outage or router reboot can give the ESP32 a different IP address — causing devices in your home to lose DNS until you reconfigure them. Enabling **Static IP** keeps DáUmBlock at the exact same address forever (e.g. `192.168.1.53`) for reliable 24/7 ad blocking.
+
+---
+
+## Troubleshooting
+
+- **Browser says "Failed to open serial port" or board won't connect:**
+  1. Close **Arduino IDE** or any other **Serial Monitor** holding the COM port.
+  2. Switch to a verified **USB data cable** (some cables only deliver power).
+  3. Open **Windows Device Manager** (*Win + X → Device Manager → Ports (COM & LPT)*) and verify **`USB JTAG/serial debug unit`** appears.
+  4. **BOOT / RST Recovery Mode:** With the board plugged in, hold **BOOT**, tap **RST** once, release **RST**, then release **BOOT**, and click Install again.
+- **Cannot open `http://192.168.4.1` on phone:**
+  Temporarily turn off mobile data (4G/5G) while connected to **`DáUmBlock-Setup`**, and make sure the URL starts with `http://` (not `https://`).
+- **Forgot password, mistyped Static IP, or changed router (Factory Reset):**
+  While the ESP32-C3 is powered on, hold the physical **BOOT** button (`GPIO 9`) for **5 seconds** until the blue LED blinks rapidly. It resets cleanly back to **`DáUmBlock-Setup`**.
 
 ---
 
@@ -38,8 +102,7 @@ Anyone can install **DáUmBlock** directly from Google Chrome or Microsoft Edge 
 - **Official AdGuard Home Filter Catalog**
   - Preloaded with **AdGuard DNS Filter** and **URLHaus Malware** enabled by default, plus a built-in browser for **60+ official AdGuard Home lists** (1-click add!).
 - **Encrypted DNS-over-HTTPS (DoH) Upstream**
-  - Encrypts all upstream DNS queries over HTTPS (RFC 8484) so **your ISP cannot see the websites you visit**.
-  - Works out of the box with AdGuard DNS DoH & Quad9 DoH, or enter any custom DoH URL (Cloudflare, Google, NextDNS, ControlD, etc.).
+  - Encrypts all upstream DNS queries over HTTPS (RFC 8484) using AdGuard DNS DoH & Quad9 DoH out of the box, or enter any custom DoH URL (Cloudflare, Google, NextDNS, ControlD, etc.).
 - **Parental Controls (Whole-Home)**
   - **YouTube Restricted Mode** (Moderate or Strict) forced at the DNS level across phones, tablets, PCs, and Smart TVs.
   - **Forced SafeSearch** on Google and Bing.
@@ -53,30 +116,6 @@ Anyone can install **DáUmBlock** directly from Google Chrome or Microsoft Edge 
   - Salted SHA-256 admin login with brute-force rate limiting, CSRF protection, security headers, SSRF URL checks, and LAN-only port 53 access.
   - Anti-neighbor AP security (AP automatically turns off once connected to your router; optional WPA2 password, hidden SSID, or disabled recovery AP).
   - Non-blocking DNS proxy with 32-entry RAM LRU cache, hardware watchdog (30s), Wi-Fi auto-reconnect, and flash-friendly 30-minute stat persistence.
-
----
-
-## First-Time Setup
-
-1. After flashing, power on the **ESP32-C3 Super Mini**. Its blue LED blinks slowly.
-2. Connect your phone or laptop to the temporary Wi-Fi network **`DáUmBlock-Setup`**.
-3. Open **`http://192.168.4.1`** in your browser.
-4. **Step 1:** Create your admin username and password.
-5. **Step 2:** Select your **2.4 GHz** home Wi-Fi network (recommended: enable **Static IP**, e.g. `192.168.1.53`).
-6. **Step 3:** Note your assigned LAN IP and click **Finish**. The temporary setup Wi-Fi shuts off automatically.
-7. Reconnect to your home network and open **`http://<ESP32-IP>`** or **`http://daumblock.local`** from any device (including Ethernet-wired PCs!).
-8. Set your **router's DHCP DNS Server** (or individual devices' DNS) to `<ESP32-IP>` (Port 53).
-
----
-
-## LED & Physical Button (ESP32-C3 Super Mini)
-
-- **Blue LED (GPIO 8)**:
-  - Slow blink: Setup AP mode (`DáUmBlock-Setup`)
-  - Fast blink: Downloading & hashing blocklists
-  - Quick subtle pulse (35 ms): An ad or tracker was just blocked
-- **BOOT Button (GPIO 9)**:
-  - Hold for **5 seconds** to perform a **Factory Reset** (clears account, Wi-Fi, and settings).
 
 ---
 

@@ -11,75 +11,146 @@
   --bg:#f4faf4;
   --surface:#ffffff;
   --surface-2:#f8fcf8;
-  --border:#d8ebd9;
-  --border-strong:#b5d8b7;
-  --primary:#5a9660;
+  --border:#cfe5d1;
+  --border-strong:#9ccba0;
+  --primary:#48844e;
+  --primary-mid:#5e9b64;
   --primary-light:#70ac76;
   --primary-soft:#e7f4e8;
-  --text:#1f2933;
-  --muted:#5f6f65;
-  --shadow:0 8px 30px rgba(74,128,79,.09);
+  --text:#18221d;
+  --muted:#425449;
+  --warn-bg:#fff8e6;
+  --warn-border:#f2cf78;
+  --warn-text:#6b4c06;
+  --err-bg:#fef2f2;
+  --err-border:#f5b7b7;
+  --err-text:#8a1c1c;
+  --shadow:0 8px 28px rgba(45,95,52,.08);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+p{max-width:65ch}
 
 .topbar{background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
-.topbar-in{max-width:1040px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar-in{max-width:1020px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .topbar img{height:38px;width:auto;object-fit:contain}
-.lang-sw{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px}
-.lang-btn{border:none;background:transparent;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s all}
-.lang-btn.active{background:var(--primary-light);color:#fff}
+.lang-sw{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:4px;gap:4px}
+.lang-btn{border:none;background:transparent;min-height:38px;padding:7px 14px;border-radius:8px;font-size:13.5px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s all}
+.lang-btn.active{background:var(--primary);color:#fff}
 
-.wrap{max-width:1040px;margin:0 auto;padding:34px 20px 70px}
+.wrap{max-width:1020px;margin:0 auto;padding:28px 18px 72px}
 
 /* Hero */
-.hero{background:linear-gradient(145deg,#ffffff 45%,#e4f4e5 100%);border:1.5px solid var(--border-strong);border-radius:24px;padding:42px 32px;text-align:center;box-shadow:var(--shadow);margin-bottom:32px}
-.hero-logo{height:82px;width:auto;max-width:90%;object-fit:contain;margin-bottom:16px}
-.hero h1{font-size:32px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;color:var(--text)}
-.hero p{font-size:16px;color:var(--muted);max-width:650px;margin:0 auto 24px}
+.hero{background:linear-gradient(150deg,#ffffff 45%,#e5f4e6 100%);border:1.5px solid var(--border-strong);border-radius:24px;padding:34px 28px;text-align:center;box-shadow:var(--shadow);margin-bottom:24px}
+.hero-logo{height:76px;width:auto;max-width:88%;object-fit:contain;margin-bottom:14px}
+.hero h1{font-size:30px;font-weight:800;letter-spacing:-.4px;margin-bottom:10px;color:var(--text)}
+.hero-desc{font-size:16px;color:var(--muted);margin:0 auto 20px}
+.device-split{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 16px;font-size:13.5px;font-weight:700;color:var(--text)}
+.ds-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--primary-soft);color:#204c26}
 
-.install-box{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px}
+/* Card Sections */
+.card{background:#fff;border:1.5px solid var(--border);border-radius:22px;padding:26px;box-shadow:var(--shadow);margin-bottom:24px}
+.card-title{font-size:21px;font-weight:800;margin-bottom:6px;color:var(--text);display:flex;align-items:center;gap:10px}
+.card-sub{font-size:14.5px;color:var(--muted);margin-bottom:18px}
+
+/* Compatibility Grid */
+.compat-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:24px;align-items:center}
+@media(max-width:820px){.compat-grid{grid-template-columns:1fr}.hero{padding:26px 18px}.hero h1{font-size:24px}.card{padding:20px 16px}}
+.board-figure{background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:12px;text-align:center}
+.board-figure img{width:100%;max-width:390px;height:auto;display:block;margin:0 auto}
+.legend-list{list-style:none;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
+@media(max-width:520px){.legend-list{grid-template-columns:1fr}}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:7px 10px}
+.l-num{width:24px;height:24px;border-radius:999px;background:var(--primary);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.check-box{background:var(--primary-soft);border:1px solid var(--border-strong);border-radius:14px;padding:14px 16px;font-size:14px;color:#1b3e20}
+.check-box strong{display:block;margin-bottom:4px;font-size:14.5px}
+
+/* Unified 4-Step Flow Bar */
+.flow-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}
+@media(max-width:740px){.flow-bar{grid-template-columns:repeat(2,1fr)}}
+.flow-step{border:1.5px solid var(--border);background:var(--surface-2);border-radius:14px;padding:12px;text-align:left;transition:.18s all;position:relative}
+.flow-step.active{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 4px 14px rgba(72,132,78,.14)}
+.flow-step.done{border-color:var(--primary-light);background:#f0f9f1}
+.fs-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.fs-num{width:26px;height:26px;border-radius:999px;background:#fff;border:1.5px solid var(--border-strong);color:var(--primary);font-size:12.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.flow-step.active .fs-num,.flow-step.done .fs-num{background:var(--primary);color:#fff;border-color:var(--primary)}
+.fs-title{font-size:13.5px;font-weight:800;color:var(--text)}
+.fs-sub{font-size:12.5px;color:var(--muted)}
+
+/* Status Banner */
+.status-panel{border-radius:16px;padding:16px 18px;border:1.5px solid var(--border-strong);background:var(--surface-2);margin-bottom:20px;display:flex;align-items:flex-start;gap:14px}
+.status-panel.st-wait{background:#f7fbf7;border-color:var(--border-strong)}
+.status-panel.st-detect{background:var(--primary-soft);border-color:var(--primary)}
+.status-panel.st-flash{background:#eef7ff;border-color:#7fb5ea}
+.status-panel.st-done{background:#e7f6ea;border-color:#44964c}
+.status-panel.st-err{background:var(--err-bg);border-color:var(--err-border);color:var(--err-text)}
+.st-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#fff;border:1px solid currentColor;margin-bottom:5px}
+.st-panel-body strong{display:block;font-size:15.5px;margin-bottom:3px}
+.st-panel-body p{font-size:14px;color:var(--muted)}
+.status-panel.st-err .st-panel-body p{color:var(--err-text)}
+
+.state-switch{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.state-chip{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:#fff;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}
+.state-chip:hover,.state-chip.active{border-color:var(--primary);color:var(--primary);background:var(--primary-soft)}
+
+/* Install Action Area */
+.install-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:18px;background:var(--surface-2);border:1.5px dashed var(--border-strong);border-radius:18px}
 esp-web-install-button{
-  --esp-tools-button-color:#70ac76;
+  --esp-tools-button-color:#48844e;
   --esp-tools-button-text-color:#ffffff;
   --esp-tools-button-border-radius:14px;
 }
 .install-btn{
-  display:inline-flex;align-items:center;gap:10px;padding:15px 30px;border-radius:14px;border:none;
-  background:linear-gradient(135deg,#7cb982,#58955e);color:#fff;font-size:16px;font-weight:800;
-  cursor:pointer;box-shadow:0 8px 22px rgba(90,150,96,.35);transition:.18s all
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:15px 30px;border-radius:14px;border:none;
+  background:linear-gradient(135deg,#6ab171,#437d49);color:#fff;font-size:16.5px;font-weight:800;
+  cursor:pointer;box-shadow:0 8px 22px rgba(72,132,78,.32);transition:.18s all
 }
-.install-btn:hover{filter:brightness(1.06);transform:translateY(-2px)}
-.note-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:var(--primary-soft);color:var(--primary);font-size:12.5px;font-weight:700}
+.install-btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.port-hint{font-size:14.5px;font-weight:700;color:#1b4322;background:var(--primary-soft);padding:8px 16px;border-radius:12px;border:1px solid var(--border-strong)}
+.quick-err-bar{font-size:13.5px;color:var(--muted)}
+.note-pill{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);font-size:13.5px;font-weight:700;max-width:560px}
 
-/* Steps */
-.sec-title{font-size:22px;font-weight:800;text-align:center;margin-bottom:6px}
-.sec-sub{font-size:14px;color:var(--muted);text-align:center;margin-bottom:22px}
+/* Accordions (<details>) */
+details.acc{border:1.5px solid var(--border);border-radius:16px;background:#fff;margin-top:14px;overflow:hidden}
+details.acc summary{min-height:48px;padding:13px 18px;font-size:15px;font-weight:800;color:var(--text);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;background:var(--surface-2)}
+details.acc summary::-webkit-details-marker{display:none}
+details.acc summary::after{content:"+";font-size:20px;font-weight:800;color:var(--primary)}
+details.acc[open] summary::after{content:"−"}
+.acc-body{padding:18px;border-top:1px solid var(--border);font-size:14.5px;color:var(--muted)}
 
-.steps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:34px}
-@media(max-width:780px){.steps-grid{grid-template-columns:1fr}.hero{padding:28px 18px}.hero h1{font-size:25px}}
-.step-card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
-.step-num{width:36px;height:36px;border-radius:11px;background:var(--primary-soft);color:var(--primary);font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
-.step-card h3{font-size:16px;font-weight:800;margin-bottom:6px}
-.step-card p{font-size:13.5px;color:var(--muted)}
+.port-guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+@media(max-width:740px){.port-guide-grid{grid-template-columns:1fr}}
+.port-guide-grid img{width:100%;max-width:420px;display:block;margin:0 auto;border-radius:12px;border:1px solid var(--border)}
 
-/* Features */
-.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:34px}
+/* Post-Install Step 4 Guide */
+.setup-banner-img{width:100%;max-width:660px;display:block;margin:0 auto 20px;border-radius:16px;border:1px solid var(--border)}
+.mini-steps{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:18px}
+@media(max-width:680px){.mini-steps{grid-template-columns:1fr}}
+.ms-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px}
+.ms-card h3{font-size:15.5px;font-weight:800;margin-bottom:6px;color:var(--text)}
+.ms-card p{font-size:14px;color:var(--muted)}
+
+.ip-fixo-box{background:var(--warn-bg);border:1.5px solid var(--warn-border);border-radius:16px;padding:18px 20px;color:var(--warn-text)}
+.ip-fixo-box strong{display:block;font-size:15.5px;margin-bottom:5px;color:#4a3302}
+.ip-fixo-box p{font-size:14px;color:#5b4005}
+
+/* Secondary Technical Grid */
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 @media(max-width:860px){.feat-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:580px){.feat-grid{grid-template-columns:1fr}}
-.feat-card{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.feat-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px}
 .feat-card h4{font-size:15px;font-weight:800;color:var(--primary);margin-bottom:5px}
-.feat-card p{font-size:13px;color:var(--muted)}
+.feat-card p{font-size:13.5px;color:var(--muted)}
 
-/* Tips / FAQ */
-.faq-card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:24px;box-shadow:var(--shadow)}
-.faq-item{padding:12px 0;border-bottom:1px solid var(--border)}
+.faq-list{display:flex;flex-direction:column;gap:14px}
+.faq-item{padding-bottom:14px;border-bottom:1px solid var(--border)}
 .faq-item:last-child{border-bottom:none;padding-bottom:0}
-.faq-item strong{display:block;font-size:14.5px;margin-bottom:4px;color:var(--text)}
-.faq-item p{font-size:13.5px;color:var(--muted)}
-.code{display:inline-block;background:#1f2933;color:#a5e0ab;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:12.5px;font-weight:700}
+.faq-item strong{display:block;font-size:15px;margin-bottom:4px;color:var(--text)}
+.faq-item p{font-size:14px;color:var(--muted)}
 
-footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px}
+.code{display:inline-block;background:#18221d;color:#a5e0ab;padding:2px 8px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;font-weight:700}
+.list-clean{padding-left:20px;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:28px}
 </style>
 </head>
 <body>
@@ -95,154 +166,365 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:34px}
 </header>
 
 <main class="wrap">
+  <!-- HERO -->
   <section class="hero">
     <img src="assets/logo-full.png" alt="DáUmBlock" class="hero-logo">
-    <h1 id="t-hero-title">Bloqueie anúncios em toda a sua casa com 1 clique</h1>
-    <p id="t-hero-sub">Instale o DáUmBlock no seu ESP32-C3 Super Mini direto pelo navegador — sem Arduino IDE, sem programar e pronto para rodar 24/7 com DNS Privado (DoH) e Controle Parental.</p>
+    <h1 id="t-hero-title">Bloqueie anúncios na casa toda sem programar nada</h1>
+    <p class="hero-desc" id="t-hero-sub">Instale o DáUmBlock no seu ESP32-C3 Super Mini direto por esta página em menos de 1 minuto — sem Arduino IDE e sem baixar nenhum programa.</p>
+    <div class="device-split">
+      <span class="ds-pill" id="t-split-pc">1. Computador (Chrome ou Edge + Cabo USB): grava a placa</span>
+      <span class="ds-pill" id="t-split-mob">2. Celular ou PC: configura o Wi-Fi em segundos</span>
+    </div>
+  </section>
 
+  <!-- SECTION 1: COMPATIBILITY BEFORE BUTTON -->
+  <section class="card">
+    <div class="card-title" id="t-comp-title">Antes de começar: confira se sua placa é compatível</div>
+    <p class="card-sub" id="t-comp-sub">O DáUmBlock foi feito especialmente para a placa <strong>ESP32-C3 Super Mini (4 MB)</strong>. Compare com o desenho abaixo:</p>
+
+    <div class="compat-grid">
+      <div class="board-figure">
+        <img src="assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Diagram">
+      </div>
+      <div>
+        <ul class="legend-list">
+          <li class="legend-item"><span class="l-num">1</span><span id="t-leg-1">Porta USB-C (ligar no PC)</span></li>
+          <li class="legend-item"><span class="l-num">2</span><span id="t-leg-2">Antena Wi-Fi vermelha</span></li>
+          <li class="legend-item"><span class="l-num">3</span><span id="t-leg-3">Botão BOOT (esquerda)</span></li>
+          <li class="legend-item"><span class="l-num">4</span><span id="t-leg-4">Botão RST (direita)</span></li>
+          <li class="legend-item"><span class="l-num">5</span><span id="t-leg-5">Chip ESP32-C3 (4 MB Flash)</span></li>
+          <li class="legend-item"><span class="l-num">6</span><span id="t-leg-6">LED azul de atividade</span></li>
+        </ul>
+        <div class="check-box">
+          <strong id="t-flash-chk-t">Como saber se a minha placa tem 4 MB?</strong>
+          <span id="t-flash-chk-d">Quase todas as placas ESP32-C3 Super Mini vendidas hoje já possuem <strong>4 MB de memória Flash</strong> integrados. Confira se o anúncio/etiqueta diz <strong>ESP32-C3 SuperMini 4MB</strong> — e não se preocupe: o próprio instalador checa a memória antes de gravar e avisa se houver qualquer diferença.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: UNIFIED 4-STEP INSTALLER FLOW -->
+  <section class="card">
+    <div class="card-title" id="t-flow-title">Instalação guiada passo a passo</div>
+    <p class="card-sub" id="t-flow-sub">Acompanhe em qual etapa você está e o que fazer em seguida. Os passos 1 a 3 acontecem no computador; o passo 4 você pode fazer direto pelo celular!</p>
+
+    <div class="flow-bar">
+      <div class="flow-step active" id="fs-1">
+        <div class="fs-top"><span class="fs-num">1</span><span class="fs-title" id="t-f1-step">Conecte a placa</span></div>
+        <div class="fs-sub" id="t-f1-next">Cabo USB de dados no PC</div>
+      </div>
+      <div class="flow-step" id="fs-2">
+        <div class="fs-top"><span class="fs-num">2</span><span class="fs-title" id="t-f2-step">Selecione a porta</span></div>
+        <div class="fs-sub" id="t-f2-next">USB JTAG/serial debug unit</div>
+      </div>
+      <div class="flow-step" id="fs-3">
+        <div class="fs-top"><span class="fs-num">3</span><span class="fs-title" id="t-f3-step">Grave o firmware</span></div>
+        <div class="fs-sub" id="t-f3-next">Aguarde ~15 segundos</div>
+      </div>
+      <div class="flow-step" id="fs-4">
+        <div class="fs-top"><span class="fs-num">4</span><span class="fs-title" id="t-f4-step">Configure o Wi-Fi</span></div>
+        <div class="fs-sub" id="t-f4-next">Pelo celular ou PC</div>
+      </div>
+    </div>
+
+    <!-- Live Status Box (5 clear states) -->
+    <div id="status-box" class="status-panel st-wait">
+      <div class="st-panel-body">
+        <span class="st-badge" id="st-badge">Aguardando conexão</span>
+        <strong id="st-title">Conecte o ESP32-C3 Super Mini no USB do computador</strong>
+        <p id="st-desc">Depois de plugar o cabo de dados, clique no botão verde abaixo. Em seguida vai abrir uma janela pedindo para escolher a porta da placa.</p>
+        <div class="state-switch">
+          <button type="button" class="state-chip active" id="chip-wait" onclick="setInstallState('wait')">1. Aguardando</button>
+          <button type="button" class="state-chip" id="chip-detect" onclick="setInstallState('detect')">2. Placa detectada</button>
+          <button type="button" class="state-chip" id="chip-flash" onclick="setInstallState('flash')">3. Gravando</button>
+          <button type="button" class="state-chip" id="chip-done" onclick="setInstallState('done')">4. Concluída</button>
+          <button type="button" class="state-chip" id="chip-err" onclick="setInstallState('err')">Erro na porta?</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Informative Install Button -->
     <div class="install-box">
-      <esp-web-install-button manifest="manifest.json">
-        <button slot="activate" class="install-btn" id="t-install-btn">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span id="t-install-label">Instalar DáUmBlock no ESP32-C3</span>
+      <esp-web-install-button id="esp-installer" manifest="manifest.json">
+        <button slot="activate" class="install-btn" onclick="onInstallClicked()">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="t-install-label">Instalar DáUmBlock agora (via USB no PC)</span>
         </button>
-        <span slot="unsupported" class="note-pill" id="t-unsup">Abra esta página no Google Chrome ou Microsoft Edge no PC para instalar via USB.</span>
-        <span slot="not-allowed" class="note-pill" id="t-notall">Esta página precisa estar em HTTPS (GitHub Pages) para acessar o USB.</span>
+        <span slot="unsupported" class="note-pill" id="t-unsup">Para gravar na placa (etapas 1 a 3), abra esta página no Google Chrome ou Microsoft Edge em um computador. Depois de gravar, você configura o Wi-Fi pelo celular!</span>
+        <span slot="not-allowed" class="note-pill" id="t-notall">Esta página precisa estar em HTTPS (GitHub Pages) para acessar a porta USB.</span>
       </esp-web-install-button>
-      <span class="note-pill" id="t-req">Placa: ESP32-C3 Super Mini (4MB) &bull; Navegador: Chrome ou Edge</span>
+
+      <div class="port-hint" id="t-port-hint">
+        Selecione a porta que aparece quando você conecta o ESP32 — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>
+      </div>
+      <p class="quick-err-bar" id="t-quick-err">
+        Não abriu a porta? Feche o Monitor Serial/Arduino IDE, teste outro cabo USB de dados e confira o Gerenciador de Dispositivos.
+      </p>
+    </div>
+
+    <!-- Port Help Accordion -->
+    <details class="acc">
+      <summary id="t-port-acc-sum">Não sabe qual porta escolher na janela? Clique aqui</summary>
+      <div class="acc-body">
+        <div class="port-guide-grid">
+          <img src="assets/port-picker-win.svg" alt="Exemplo de seleção da porta COM do ESP32-C3">
+          <div>
+            <p id="t-port-g1">Quando a janela do navegador abrir, podem aparecer várias portas do Bluetooth ou do sistema. Escolha sempre a opção que diz <span class="code">USB JTAG/serial debug unit (COM4)</span> (o número <span class="code">COM</span> pode mudar em cada PC) e clique em <strong>Conectar</strong>.</p>
+            <ul class="list-clean">
+              <li id="t-port-g2"><strong>Truque infalível no Windows:</strong> se tiver dúvida entre duas portas, feche a janela, desconecte o cabo do ESP32, clique no botão de instalar e veja quais existem; conecte o cabo de novo e a <strong>porta nova que aparecer</strong> é a do seu ESP32!</li>
+              <li id="t-port-g3"><strong>Conferir no Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e procure <em>USB JTAG/serial debug unit</em>.</li>
+              <li id="t-port-g4"><strong>Se der erro "Failed to open serial port":</strong> feche qualquer programa que esteja usando a placa (Arduino IDE / Monitor Serial), teste outro cabo USB de dados ou outra porta USB do PC.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- SECTION 3: STEP 4 POST-INSTALL PHONE & ROUTER SETUP -->
+  <section class="card">
+    <div class="card-title" id="t-step4-title">Passo 4: Configure o Wi-Fi pelo celular (sem precisar de cabos de dados)</div>
+    <p class="card-sub" id="t-step4-sub">Terminou de gravar? Agora o ESP32 já está com o DáUmBlock! Você pode usar até uma tomada USB comum e fazer tudo pelo celular.</p>
+
+    <img src="assets/setup-phone-flow.svg" alt="Fluxo de configuração Wi-Fi no celular" class="setup-banner-img">
+
+    <div class="mini-steps">
+      <div class="ms-card">
+        <h3 id="t-m1-t">4.1 Conecte no Wi-Fi da placa</h3>
+        <p id="t-m1-d">No celular (ou notebook), abra as redes Wi-Fi e conecte na rede chamada <span class="code">DáUmBlock-Setup</span>. Ela não tem senha inicial.</p>
+      </div>
+      <div class="ms-card">
+        <h3 id="t-m2-t">4.2 Digite o endereço no navegador</h3>
+        <p id="t-m2-d">Abra o Chrome/Safari e acesse <span class="code">http://192.168.4.1</span> (usa a porta padrão HTTP <strong>80</strong>, basta digitar o IP exatamente assim). Crie seu usuário e senha.</p>
+      </div>
+      <div class="ms-card">
+        <h3 id="t-m3-t">4.3 Escolha o Wi-Fi da sua casa + IP Fixo</h3>
+        <p id="t-m3-d">Selecione sua rede Wi-Fi <strong>2.4 GHz</strong> (ESP32 não enxerga 5 GHz), digite a senha do seu roteador e ative a chave <strong>Usar IP Fixo (Estático)</strong> (ex.: <span class="code">192.168.1.53</span>).</p>
+      </div>
+      <div class="ms-card">
+        <h3 id="t-m4-t">4.4 Ative na casa inteira (DNS Porta 53)</h3>
+        <p id="t-m4-d">Anote o IP final do DáUmBlock e coloque esse número como <strong>DNS Primário (Porta 53)</strong> nas configurações do seu roteador (ou direto no Wi-Fi do celular/PC/TV).</p>
+      </div>
+    </div>
+
+    <div class="ip-fixo-box">
+      <strong id="t-ipf-t">Por que é muito importante ativar o IP Fixo (Estático)?</strong>
+      <p id="t-ipf-d">Se você deixar no modo automático (DHCP), toda vez que faltar luz ou o roteador reiniciar ele pode entregar um número de IP diferente para o ESP32 — e aí os aparelhos da casa param de encontrar o DNS até você reconfigurar tudo. Com o <strong>IP Fixo ativado</strong>, o DáUmBlock mantém sempre o mesmo endereço (por exemplo <span class="code">192.168.1.53</span>) para rodar 24 horas por dia sem parar.</p>
     </div>
   </section>
 
-  <h2 class="sec-title" id="t-steps-title">Como instalar em 3 passos simples</h2>
-  <p class="sec-sub" id="t-steps-sub">Qualquer pessoa consegue instalar em menos de 1 minuto</p>
+  <!-- SECONDARY DETAILS COLLAPSIBLE: TROUBLESHOOTING -->
+  <details class="acc">
+    <summary id="t-faq-sum">Solução de problemas (BOOT / RST, cabo USB e reset de fábrica)</summary>
+    <div class="acc-body">
+      <div class="faq-list">
+        <div class="faq-item">
+          <strong id="t-q1">A porta não aparece ou falha na hora de conectar (Modo BOOT/RST)</strong>
+          <p id="t-a1">1) Use um cabo USB que passe dados (cabos finos que só carregam energia não funcionam). 2) Feche o Arduino IDE ou qualquer Monitor Serial aberto. 3) Se ainda travar ao conectar, segure o botão <strong>BOOT</strong> na placa, dê um toque rápido em <strong>RST</strong>, solte o <strong>RST</strong> e depois solte o <strong>BOOT</strong> — então clique em Instalar novamente.</p>
+        </div>
+        <div class="faq-item">
+          <strong id="t-q2">Não consigo acessar http://192.168.4.1 pelo celular</strong>
+          <p id="t-a2">Desative os dados móveis (4G/5G) temporariamente enquanto estiver conectado no Wi-Fi <span class="code">DáUmBlock-Setup</span> e confira se digitou <span class="code">http://</span> (sem "s") antes de <span class="code">192.168.4.1</span>.</p>
+        </div>
+        <div class="faq-item">
+          <strong id="t-q3">Esqueci a senha, errei o IP fixo ou troquei de roteador. Como resetar?</strong>
+          <p id="t-a3">Com o ESP32-C3 ligado na energia, segure o botão físico <strong>BOOT</strong> na placa por <strong>5 segundos</strong> até o LED azul piscar rápido. Ele apaga as configurações antigas e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.</p>
+        </div>
+      </div>
+    </div>
+  </details>
 
-  <div class="steps-grid">
-    <div class="step-card">
-      <div class="step-num">1</div>
-      <h3 id="t-s1-t">Conecte o ESP32-C3 no USB</h3>
-      <p id="t-s1-d">Plugue seu ESP32-C3 Super Mini no computador usando um cabo USB de dados (alguns cabos só carregam energia e não passam dados).</p>
+  <!-- SECONDARY DETAILS COLLAPSIBLE: FEATURES -->
+  <details class="acc">
+    <summary id="t-feat-sum">O que vem no DáUmBlock &amp; detalhes técnicos</summary>
+    <div class="acc-body">
+      <div class="feat-grid">
+        <div class="feat-card"><h4 id="t-f1-t">Motor de Hash 64-bit</h4><p id="t-f1-d">Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter de 16 KB na RAM — bloqueio instantâneo com atualização incremental em segundo plano.</p></div>
+        <div class="feat-card"><h4 id="t-f2-t">DNS Privado (DoH)</h4><p id="t-f2-d">Consultas criptografadas via HTTPS (AdGuard DNS / Quad9 ou servidor personalizado) protegendo a privacidade da rede doméstica.</p></div>
+        <div class="feat-card"><h4 id="t-f3-t">Controle Parental</h4><p id="t-f3-d">YouTube Modo Restrito (Estrito/Moderado), SafeSearch forçado, Horário de Dormir, categorias (Adulto, Apostas, Namoro) e bloqueio de 20 Apps/Jogos em 1 clique.</p></div>
+        <div class="feat-card"><h4 id="t-f4-t">Rastreamento Nativo</h4><p id="t-f4-d">Bloqueia telemetria embutida em Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.</p></div>
+        <div class="feat-card"><h4 id="t-f5-t">Nomes dos Aparelhos</h4><p id="t-f5-d">Descobre automaticamente os nomes dos celulares, PCs e TVs da casa na rede local, com ícones e painel de estatísticas.</p></div>
+        <div class="feat-card"><h4 id="t-f6-t">Feito para rodar 24/7</h4><p id="t-f6-d">Cache rápido na RAM (32 entradas LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.</p></div>
+      </div>
     </div>
-    <div class="step-card">
-      <div class="step-num">2</div>
-      <h3 id="t-s2-t">Clique em Instalar acima</h3>
-      <p id="t-s2-d">Clique no botão verde, escolha a porta USB que aparecer na janela do navegador e aguarde cerca de 15 segundos até concluir.</p>
-    </div>
-    <div class="step-card">
-      <div class="step-num">3</div>
-      <h3 id="t-s3-t">Configure pelo celular ou PC</h3>
-      <p id="t-s3-d">Conecte no Wi-Fi <span class="code">DáUmBlock-Setup</span>, abra <span class="code">http://192.168.4.1</span>, crie sua senha e escolha o Wi-Fi da sua casa!</p>
-    </div>
-  </div>
-
-  <h2 class="sec-title" id="t-feat-title">O que vem no DáUmBlock</h2>
-  <p class="sec-sub" id="t-feat-sub">Inspirado no AdGuard Home, otimizado em Hash 64-bit para o ESP32-C3</p>
-
-  <div class="feat-grid">
-    <div class="feat-card"><h4 id="t-f1-t">Motor de Hash 64-bit</h4><p id="t-f1-d">Converte listas do AdGuard Home e GitHub em hashes compactos — cabem mais de 200 mil domínios na Flash.</p></div>
-    <div class="feat-card"><h4 id="t-f2-t">DNS Privado (DoH)</h4><p id="t-f2-d">Consultas criptografadas via HTTPS para que sua operadora de internet não veja os sites que você acessa.</p></div>
-    <div class="feat-card"><h4 id="t-f3-t">Controle Parental</h4><p id="t-f3-d">YouTube Modo Restrito (Estrito/Moderado), SafeSearch, Horário de Dormir, Pornografia, Apostas, Namoro e Jogos.</p></div>
-    <div class="feat-card"><h4 id="t-f4-t">Rastreamento Nativo</h4><p id="t-f4-d">Bloqueia telemetria de Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.</p></div>
-    <div class="feat-card"><h4 id="t-f5-t">Nomes dos Aparelhos</h4><p id="t-f5-d">Descobre automaticamente os nomes dos celulares, PCs e TVs da casa, com ícones e painel de estatísticas.</p></div>
-    <div class="feat-card"><h4 id="t-f6-t">Feito para rodar 24/7</h4><p id="t-f6-d">Cache rápido na RAM, watchdog de hardware, reconexão automática e segurança anti-vizinhos no Wi-Fi.</p></div>
-  </div>
-
-  <section class="faq-card">
-    <h3 style="font-size:18px;font-weight:800;margin-bottom:10px" id="t-faq-title">Dicas Rápidas / Ajuda</h3>
-    <div class="faq-item">
-      <strong id="t-q1">A porta USB não aparece ou deu erro ao conectar?</strong>
-      <p id="t-a1">1) Teste outro cabo USB (use um cabo de dados). 2) Com a placa plugada, segure o botão <strong>BOOT</strong>, dê um toque rápido em <strong>RST</strong>, solte <strong>RST</strong> e depois solte <strong>BOOT</strong>, e clique em Instalar novamente.</p>
-    </div>
-    <div class="faq-item">
-      <strong id="t-q2">Como ativar o bloqueio de anúncios na casa toda?</strong>
-      <p id="t-a2">Depois de conectar o DáUmBlock ao Wi-Fi, anote o IP dele (ex.: <span class="code">192.168.1.53</span>) e coloque esse IP como <strong>DNS Primário</strong> nas configurações DHCP do seu roteador (ou manualmente no Windows, Android, iPhone e Smart TV).</p>
-    </div>
-    <div class="faq-item">
-      <strong id="t-q3">Esqueci a senha ou troquei de Wi-Fi. Como resetar?</strong>
-      <p id="t-a3">Com o ESP32-C3 ligado, segure o botão físico <strong>BOOT</strong> na placa por 5 segundos até o LED piscar rápido. Ele voltará limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.</p>
-    </div>
-  </section>
+  </details>
 
   <footer>DáUmBlock &bull; Open-Source ESP32-C3 DNS AdBlocker &bull; Powered by ESP Web Tools</footer>
 </main>
 
 <script>
-const I18N = {
+let curLang = 'pt';
+let curState = 'wait';
+
+const STATES = {
   pt: {
-    't-hero-title':'Bloqueie anúncios em toda a sua casa com 1 clique',
-    't-hero-sub':'Instale o DáUmBlock no seu ESP32-C3 Super Mini direto pelo navegador — sem Arduino IDE, sem programar e pronto para rodar 24/7 com DNS Privado (DoH) e Controle Parental.',
-    't-install-label':'Instalar DáUmBlock no ESP32-C3',
-    't-unsup':'Abra esta página no Google Chrome ou Microsoft Edge no PC para instalar via USB.',
-    't-notall':'Esta página precisa estar em HTTPS (GitHub Pages) para acessar o USB.',
-    't-req':'Placa: ESP32-C3 Super Mini (4MB) • Navegador: Chrome ou Edge',
-    't-steps-title':'Como instalar em 3 passos simples',
-    't-steps-sub':'Qualquer pessoa consegue instalar em menos de 1 minuto',
-    't-s1-t':'Conecte o ESP32-C3 no USB',
-    't-s1-d':'Plugue seu ESP32-C3 Super Mini no computador usando um cabo USB de dados (alguns cabos só carregam energia e não passam dados).',
-    't-s2-t':'Clique em Instalar acima',
-    't-s2-d':'Clique no botão verde, escolha a porta USB que aparecer na janela do navegador e aguarde cerca de 15 segundos até concluir.',
-    't-s3-t':'Configure pelo celular ou PC',
-    't-s3-d':'Conecte no Wi-Fi <span class="code">DáUmBlock-Setup</span>, abra <span class="code">http://192.168.4.1</span>, crie sua senha e escolha o Wi-Fi da sua casa!',
-    't-feat-title':'O que vem no DáUmBlock',
-    't-feat-sub':'Inspirado no AdGuard Home, otimizado em Hash 64-bit para o ESP32-C3',
-    't-f1-t':'Motor de Hash 64-bit','t-f1-d':'Converte listas do AdGuard Home e GitHub em hashes compactos — cabem mais de 200 mil domínios na Flash.',
-    't-f2-t':'DNS Privado (DoH)','t-f2-d':'Consultas criptografadas via HTTPS para que sua operadora de internet não veja os sites que você acessa.',
-    't-f3-t':'Controle Parental','t-f3-d':'YouTube Modo Restrito (Estrito/Moderado), SafeSearch, Horário de Dormir, Pornografia, Apostas, Namoro e Jogos.',
-    't-f4-t':'Rastreamento Nativo','t-f4-d':'Bloqueia telemetria de Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.',
-    't-f5-t':'Nomes dos Aparelhos','t-f5-d':'Descobre automaticamente os nomes dos celulares, PCs e TVs da casa, com ícones e painel de estatísticas.',
-    't-f6-t':'Feito para rodar 24/7','t-f6-d':'Cache rápido na RAM, watchdog de hardware, reconexão automática e segurança anti-vizinhos no Wi-Fi.',
-    't-faq-title':'Dicas Rápidas / Ajuda',
-    't-q1':'A porta USB não aparece ou deu erro ao conectar?',
-    't-a1':'1) Teste outro cabo USB (use um cabo de dados). 2) Com a placa plugada, segure o botão <strong>BOOT</strong>, dê um toque rápido em <strong>RST</strong>, solte <strong>RST</strong> e depois solte <strong>BOOT</strong>, e clique em Instalar novamente.',
-    't-q2':'Como ativar o bloqueio de anúncios na casa toda?',
-    't-a2':'Depois de conectar o DáUmBlock ao Wi-Fi, anote o IP dele (ex.: <span class="code">192.168.1.53</span>) e coloque esse IP como <strong>DNS Primário</strong> nas configurações DHCP do seu roteador (ou manualmente no Windows, Android, iPhone e Smart TV).',
-    't-q3':'Esqueci a senha ou troquei de Wi-Fi. Como resetar?',
-    't-a3':'Com o ESP32-C3 ligado, segure o botão físico <strong>BOOT</strong> na placa por 5 segundos até o LED piscar rápido. Ele voltará limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.'
+    wait:   { cls:'st-wait',   step:1, badge:'Aguardando conexão',            title:'Conecte o ESP32-C3 Super Mini no USB do computador',          desc:'Use um cabo USB de dados e clique no botão verde abaixo. Em seguida aparecerá uma janela pedindo para escolher a porta da placa.' },
+    detect: { cls:'st-detect', step:2, badge:'Placa detectada / Escolha a porta', title:'Selecione a porta do ESP32-C3 e clique em Conectar',     desc:'Na lista do navegador, clique em "USB JTAG/serial debug unit (COM4)" (ou a nova porta COM que apareceu ao plugar) e confirme.' },
+    flash:  { cls:'st-flash',  step:3, badge:'Gravando firmware...',          title:'Instalando o DáUmBlock no seu ESP32-C3 (~15 segundos)',       desc:'Mantenha o cabo firme e não feche esta aba até aparecer a mensagem de conclusão.' },
+    done:   { cls:'st-done',   step:4, badge:'Instalação concluída!',         title:'Pronto! Agora configure o Wi-Fi pelo celular ou PC',          desc:'Conecte na rede Wi-Fi "DáUmBlock-Setup", abra http://192.168.4.1 no navegador, crie sua senha e lembre-se de ativar o IP Fixo.' },
+    err:    { cls:'st-err',    step:2, badge:'Não foi possível abrir a porta', title:'A porta COM está ocupada, sem driver ou o cabo só carrega energia', desc:'Próximos passos: 1) Feche Arduino IDE / Monitor Serial; 2) Troque para outro cabo USB de dados; 3) Confira "Portas (COM e LPT)" no Gerenciador de Dispositivos; 4) Se precisar, veja o procedimento BOOT/RST em Solução de Problemas abaixo.' }
   },
   en: {
-    't-hero-title':'Block ads across your entire home in 1 click',
-    't-hero-sub':'Install DáUmBlock onto your ESP32-C3 Super Mini right from your browser — no Arduino IDE, no coding, ready for 24/7 Encrypted DoH DNS and Parental Controls.',
-    't-install-label':'Install DáUmBlock on ESP32-C3',
-    't-unsup':'Open this page in Google Chrome or Microsoft Edge on a PC/Mac to install via USB.',
-    't-notall':'This page must be served over HTTPS (GitHub Pages) to access USB.',
-    't-req':'Board: ESP32-C3 Super Mini (4MB) • Browser: Chrome or Edge',
-    't-steps-title':'Install in 3 easy steps',
-    't-steps-sub':'Anyone can set it up in under a minute',
-    't-s1-t':'Plug in your ESP32-C3 via USB',
-    't-s1-d':'Connect your ESP32-C3 Super Mini to your computer using a USB data cable (some charging cables do not transfer data).',
-    't-s2-t':'Click Install above',
-    't-s2-d':'Click the green button, select the USB port in the browser popup, and wait about 15 seconds for flashing to complete.',
-    't-s3-t':'Finish setup on your phone or PC',
-    't-s3-d':'Join the Wi-Fi <span class="code">DáUmBlock-Setup</span>, open <span class="code">http://192.168.4.1</span>, create your admin password, and pick your home Wi-Fi!',
-    't-feat-title':'What is inside DáUmBlock',
-    't-feat-sub':'Inspired by AdGuard Home, powered by a 64-bit Hash Engine for ESP32-C3',
-    't-f1-t':'64-bit Hash Engine','t-f1-d':'Converts official AdGuard Home & GitHub lists into compact 8-byte hashes — fitting 200,000+ domains on flash.',
-    't-f2-t':'Encrypted DNS (DoH)','t-f2-d':'Encrypts upstream DNS queries over HTTPS so your ISP cannot snoop on the websites you visit.',
-    't-f3-t':'Parental Controls','t-f3-d':'Forced YouTube Restricted Mode, SafeSearch, Bedtime schedule, Adult/Gambling/Dating categories, and 20 Apps & Games.',
-    't-f4-t':'Native OS Trackers','t-f4-d':'Blocks OS-level telemetry from Xiaomi, Samsung, Apple, Windows, and Smart TVs using official HaGeZi feeds.',
-    't-f5-t':'Home Device Names','t-f5-d':'Auto-discovers PC, phone, and Smart TV names on your LAN with custom icons and per-device stats.',
-    't-f6-t':'Built for 24/7 Uptime','t-f6-d':'Fast RAM LRU cache, hardware watchdog, auto-reconnect, and anti-neighbor AP security.',
-    't-faq-title':'Quick Help & Troubleshooting',
-    't-q1':'USB port not showing up or connection failed?',
-    't-a1':'1) Try another USB data cable. 2) While plugged in, hold the <strong>BOOT</strong> button, tap <strong>RST</strong>, release <strong>RST</strong>, then release <strong>BOOT</strong>, and click Install again.',
-    't-q2':'How do I enable ad blocking for my whole house?',
-    't-a2':'After connecting DáUmBlock to your home Wi-Fi, note its IP (e.g. <span class="code">192.168.1.53</span>) and set it as the <strong>Primary DNS</strong> in your router DHCP settings (or manually on Windows, Android, iOS, and Smart TVs).',
-    't-q3':'Forgot password or changed Wi-Fi router? How to reset?',
-    't-a3':'While powered on, hold the physical <strong>BOOT</strong> button on the ESP32-C3 for 5 seconds until the LED flashes rapidly. It will reset cleanly to <span class="code">DáUmBlock-Setup</span>.'
+    wait:   { cls:'st-wait',   step:1, badge:'Waiting for connection',        title:'Plug your ESP32-C3 Super Mini into your PC USB port',         desc:'Use a USB data cable and click the green button below. Your browser will ask you to pick the serial port.' },
+    detect: { cls:'st-detect', step:2, badge:'Board detected / Select port',  title:'Choose the ESP32-C3 port and click Connect',                  desc:'In the browser popup, select "USB JTAG/serial debug unit (COM4)" (or the new COM port that appeared) and confirm.' },
+    flash:  { cls:'st-flash',  step:3, badge:'Flashing firmware...',          title:'Installing DáUmBlock on your ESP32-C3 (~15 seconds)',         desc:'Keep the USB cable steady and do not close this tab until installation completes.' },
+    done:   { cls:'st-done',   step:4, badge:'Installation complete!',        title:'All set! Now configure Wi-Fi from your phone or PC',          desc:'Join the "DáUmBlock-Setup" Wi-Fi network, open http://192.168.4.1 in your browser, create your password, and enable Static IP.' },
+    err:    { cls:'st-err',    step:2, badge:'Could not open serial port',    title:'The COM port is busy, missing, or using a charge-only cable', desc:'Next steps: 1) Close Arduino IDE / Serial Monitor; 2) Try a different USB data cable; 3) Check "Ports (COM & LPT)" in Device Manager; 4) See the BOOT/RST recovery guide in Troubleshooting below.' }
   }
 };
 
-function setLang(lang){
-  document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
-  document.getElementById('btn-pt').classList.toggle('active', lang==='pt');
-  document.getElementById('btn-en').classList.toggle('active', lang==='en');
-  const dict = I18N[lang] || I18N.en;
-  Object.keys(dict).forEach(k=>{
-    const el = document.getElementById(k);
-    if(el) el.innerHTML = dict[k];
+const I18N = {
+  pt: {
+    't-hero-title':'Bloqueie anúncios na casa toda sem programar nada',
+    't-hero-sub':'Instale o DáUmBlock no seu ESP32-C3 Super Mini direto por esta página em menos de 1 minuto — sem Arduino IDE e sem baixar nenhum programa.',
+    't-split-pc':'1. Computador (Chrome ou Edge + Cabo USB): grava a placa',
+    't-split-mob':'2. Celular ou PC: configura o Wi-Fi em segundos',
+    't-comp-title':'Antes de começar: confira se sua placa é compatível',
+    't-comp-sub':'O DáUmBlock foi feito especialmente para a placa <strong>ESP32-C3 Super Mini (4 MB)</strong>. Compare com o desenho abaixo:',
+    't-leg-1':'Porta USB-C (ligar no PC)','t-leg-2':'Antena Wi-Fi vermelha','t-leg-3':'Botão BOOT (esquerda)','t-leg-4':'Botão RST (direita)','t-leg-5':'Chip ESP32-C3 (4 MB Flash)','t-leg-6':'LED azul de atividade',
+    't-flash-chk-t':'Como saber se a minha placa tem 4 MB?',
+    't-flash-chk-d':'Quase todas as placas ESP32-C3 Super Mini vendidas hoje já possuem <strong>4 MB de memória Flash</strong> integrados. Confira se o anúncio/etiqueta diz <strong>ESP32-C3 SuperMini 4MB</strong> — e não se preocupe: o próprio instalador checa a memória antes de gravar e avisa se houver qualquer diferença.',
+    't-flow-title':'Instalação guiada passo a passo',
+    't-flow-sub':'Acompanhe em qual etapa você está e o que fazer em seguida. Os passos 1 a 3 acontecem no computador; o passo 4 você pode fazer direto pelo celular!',
+    't-f1-step':'Conecte a placa','t-f1-next':'Cabo USB de dados no PC',
+    't-f2-step':'Selecione a porta','t-f2-next':'USB JTAG/serial debug unit',
+    't-f3-step':'Grave o firmware','t-f3-next':'Aguarde ~15 segundos',
+    't-f4-step':'Configure o Wi-Fi','t-f4-next':'Pelo celular ou PC',
+    'chip-wait':'1. Aguardando','chip-detect':'2. Placa detectada','chip-flash':'3. Gravando','chip-done':'4. Concluída','chip-err':'Erro na porta?',
+    't-install-label':'Instalar DáUmBlock agora (via USB no PC)',
+    't-unsup':'Para gravar na placa (etapas 1 a 3), abra esta página no Google Chrome ou Microsoft Edge em um computador. Depois de gravar, você configura o Wi-Fi pelo celular!',
+    't-notall':'Esta página precisa estar em HTTPS (GitHub Pages) para acessar a porta USB.',
+    't-port-hint':'Selecione a porta que aparece quando você conecta o ESP32 — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>',
+    't-quick-err':'Não abriu a porta? Feche o Monitor Serial/Arduino IDE, teste outro cabo USB de dados e confira o Gerenciador de Dispositivos.',
+    't-port-acc-sum':'Não sabe qual porta escolher na janela? Clique aqui',
+    't-port-g1':'Quando a janela do navegador abrir, podem aparecer várias portas do Bluetooth ou do sistema. Escolha sempre a opção que diz <span class="code">USB JTAG/serial debug unit (COM4)</span> (o número <span class="code">COM</span> pode mudar em cada PC) e clique em <strong>Conectar</strong>.',
+    't-port-g2':'<strong>Truque infalível no Windows:</strong> se tiver dúvida entre duas portas, feche a janela, desconecte o cabo do ESP32, clique no botão de instalar e veja quais existem; conecte o cabo de novo e a <strong>porta nova que aparecer</strong> é a do seu ESP32!',
+    't-port-g3':'<strong>Conferir no Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e procure <em>USB JTAG/serial debug unit</em>.',
+    't-port-g4':'<strong>Se der erro "Failed to open serial port":</strong> feche qualquer programa que esteja usando a placa (Arduino IDE / Monitor Serial), teste outro cabo USB de dados ou outra porta USB do PC.',
+    't-step4-title':'Passo 4: Configure o Wi-Fi pelo celular (sem precisar de cabos de dados)',
+    't-step4-sub':'Terminou de gravar? Agora o ESP32 já está com o DáUmBlock! Você pode usar até uma tomada USB comum e fazer tudo pelo celular.',
+    't-m1-t':'4.1 Conecte no Wi-Fi da placa','t-m1-d':'No celular (ou notebook), abra as redes Wi-Fi e conecte na rede chamada <span class="code">DáUmBlock-Setup</span>. Ela não tem senha inicial.',
+    't-m2-t':'4.2 Digite o endereço no navegador','t-m2-d':'Abra o Chrome/Safari e acesse <span class="code">http://192.168.4.1</span> (usa a porta padrão HTTP <strong>80</strong>, basta digitar o IP exatamente assim). Crie seu usuário e senha.',
+    't-m3-t':'4.3 Escolha o Wi-Fi da sua casa + IP Fixo','t-m3-d':'Selecione sua rede Wi-Fi <strong>2.4 GHz</strong> (ESP32 não enxerga 5 GHz), digite a senha do seu roteador e ative a chave <strong>Usar IP Fixo (Estático)</strong> (ex.: <span class="code">192.168.1.53</span>).',
+    't-m4-t':'4.4 Ative na casa inteira (DNS Porta 53)','t-m4-d':'Anote o IP final do DáUmBlock e coloque esse número como <strong>DNS Primário (Porta 53)</strong> nas configurações do seu roteador (ou direto no Wi-Fi do celular/PC/TV).',
+    't-ipf-t':'Por que é muito importante ativar o IP Fixo (Estático)?',
+    't-ipf-d':'Se você deixar no modo automático (DHCP), toda vez que faltar luz ou o roteador reiniciar ele pode entregar um número de IP diferente para o ESP32 — e aí os aparelhos da casa param de encontrar o DNS até você reconfigurar tudo. Com o <strong>IP Fixo ativado</strong>, o DáUmBlock mantém sempre o mesmo endereço (por exemplo <span class="code">192.168.1.53</span>) para rodar 24 horas por dia sem parar.',
+    't-faq-sum':'Solução de problemas (BOOT / RST, cabo USB e reset de fábrica)',
+    't-q1':'A porta não aparece ou falha na hora de conectar (Modo BOOT/RST)','t-a1':'1) Use um cabo USB que passe dados (cabos finos que só carregam energia não funcionam). 2) Feche o Arduino IDE ou qualquer Monitor Serial aberto. 3) Se ainda travar ao conectar, segure o botão <strong>BOOT</strong> na placa, dê um toque rápido em <strong>RST</strong>, solte o <strong>RST</strong> e depois solte o <strong>BOOT</strong> — então clique em Instalar novamente.',
+    't-q2':'Não consigo acessar http://192.168.4.1 pelo celular','t-a2':'Desative os dados móveis (4G/5G) temporariamente enquanto estiver conectado no Wi-Fi <span class="code">DáUmBlock-Setup</span> e confira se digitou <span class="code">http://</span> (sem "s") antes de <span class="code">192.168.4.1</span>.',
+    't-q3':'Esqueci a senha, errei o IP fixo ou troquei de roteador. Como resetar?','t-a3':'Com o ESP32-C3 ligado na energia, segure o botão físico <strong>BOOT</strong> na placa por <strong>5 segundos</strong> até o LED azul piscar rápido. Ele apaga as configurações antigas e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.',
+    't-feat-sum':'O que vem no DáUmBlock &amp; detalhes técnicos',
+    't-f1-t':'Motor de Hash 64-bit','t-f1-d':'Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter de 16 KB na RAM — bloqueio instantâneo com atualização incremental em segundo plano.',
+    't-f2-t':'DNS Privado (DoH)','t-f2-d':'Consultas criptografadas via HTTPS (AdGuard DNS / Quad9 ou servidor personalizado) protegendo a privacidade da rede doméstica.',
+    't-f3-t':'Controle Parental','t-f3-d':'YouTube Modo Restrito (Estrito/Moderado), SafeSearch forçado, Horário de Dormir, categorias (Adulto, Apostas, Namoro) e bloqueio de 20 Apps/Jogos em 1 clique.',
+    't-f4-t':'Rastreamento Nativo','t-f4-d':'Bloqueia telemetria embutida em Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.',
+    't-f5-t':'Nomes dos Aparelhos','t-f5-d':'Descobre automaticamente os nomes dos celulares, PCs e TVs da casa na rede local, com ícones e painel de estatísticas.',
+    't-f6-t':'Feito para rodar 24/7','t-f6-d':'Cache rápido na RAM (32 entradas LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.'
+  },
+  en: {
+    't-hero-title':'Block ads across your entire home — zero coding required',
+    't-hero-sub':'Install DáUmBlock onto your ESP32-C3 Super Mini right from this page in under 1 minute — no Arduino IDE and no software downloads needed.',
+    't-split-pc':'1. Computer (Chrome or Edge + USB Cable): flashes the board',
+    't-split-mob':'2. Phone or PC: configures Wi-Fi in seconds',
+    't-comp-title':'Before you start: check board compatibility',
+    't-comp-sub':'DáUmBlock is built specifically for the <strong>ESP32-C3 Super Mini (4 MB)</strong>. Compare yours with the diagram below:',
+    't-leg-1':'USB-C port (plug into PC)','t-leg-2':'Red Wi-Fi chip antenna','t-leg-3':'BOOT button (left)','t-leg-4':'RST button (right)','t-leg-5':'ESP32-C3 chip (4 MB Flash)','t-leg-6':'Blue activity LED',
+    't-flash-chk-t':'How do I confirm my board has 4 MB Flash?',
+    't-flash-chk-d':'Almost all ESP32-C3 Super Mini boards sold today come with <strong>4 MB built-in Flash</strong>. Make sure your listing/label says <strong>ESP32-C3 SuperMini 4MB</strong> — and the installer automatically verifies Flash size before writing.',
+    't-flow-title':'Guided 4-step installation',
+    't-flow-sub':'Track your current step and what happens next. Steps 1–3 run on your computer; you can finish Step 4 right from your phone!',
+    't-f1-step':'Connect board','t-f1-next':'USB data cable to PC',
+    't-f2-step':'Select port','t-f2-next':'USB JTAG/serial debug unit',
+    't-f3-step':'Flash firmware','t-f3-next':'Wait ~15 seconds',
+    't-f4-step':'Setup Wi-Fi','t-f4-next':'From phone or PC',
+    'chip-wait':'1. Waiting','chip-detect':'2. Detected','chip-flash':'3. Flashing','chip-done':'4. Complete','chip-err':'Port error?',
+    't-install-label':'Install DáUmBlock now (via PC USB)',
+    't-unsup':'To flash the board (Steps 1–3), open this page in Google Chrome or Microsoft Edge on a computer. After flashing, you can set up Wi-Fi from your phone!',
+    't-notall':'This page must be served over HTTPS (GitHub Pages) to access USB ports.',
+    't-port-hint':'Select the port that appears when you plug in the ESP32 — usually <span class="code">USB JTAG/serial debug unit (COM4)</span>',
+    't-quick-err':'Port failed to open? Close any Serial Monitor/Arduino IDE, test a USB data cable, and check Device Manager.',
+    't-port-acc-sum':'Not sure which port to pick in the popup? Click here',
+    't-port-g1':'When the browser popup opens, you may see Bluetooth or system ports. Always select <span class="code">USB JTAG/serial debug unit (COM4)</span> (your COM number may vary) and click <strong>Connect</strong>.',
+    't-port-g2':'<strong>Foolproof Windows tip:</strong> unsure between two ports? Close the popup, unplug the ESP32, click Install to see existing ports, then plug it back in — the <strong>newly added port</strong> is your ESP32!',
+    't-port-g3':'<strong>Check Windows Device Manager:</strong> press Win + X → <em>Device Manager</em> → expand <strong>Ports (COM &amp; LPT)</strong> and look for <em>USB JTAG/serial debug unit</em>.',
+    't-port-g4':'<strong>If you get "Failed to open serial port":</strong> close any app holding the port (Arduino IDE / Serial Monitor), try a verified USB data cable, or switch USB ports.',
+    't-step4-title':'Step 4: Set up Wi-Fi from your phone (no data cable needed)',
+    't-step4-sub':'Flashing finished? Your ESP32 now runs DáUmBlock! You can even power it from a regular USB wall adapter and finish setup on your phone.',
+    't-m1-t':'4.1 Join the ESP32 Wi-Fi','t-m1-d':'On your phone (or laptop), open Wi-Fi settings and connect to <span class="code">DáUmBlock-Setup</span> (no initial password).',
+    't-m2-t':'4.2 Open the setup address','t-m2-d':'Open Chrome/Safari and go to <span class="code">http://192.168.4.1</span> (standard HTTP port <strong>80</strong> — just type that IP). Create your admin username and password.',
+    't-m3-t':'4.3 Pick Home Wi-Fi + Static IP','t-m3-d':'Select your <strong>2.4 GHz</strong> home Wi-Fi (ESP32 does not see 5 GHz), enter your router password, and toggle <strong>Enable Static IP</strong> (e.g., <span class="code">192.168.1.53</span>).',
+    't-m4-t':'4.4 Enable whole-home DNS (Port 53)','t-m4-d':'Note DáUmBlock\'s LAN IP and set it as <strong>Primary DNS (Port 53)</strong> in your router\'s DHCP settings (or directly on your phone/PC/TV Wi-Fi).',
+    't-ipf-t':'Why is enabling Static IP so important?',
+    't-ipf-d':'If you leave DHCP (automatic IP) enabled, a power outage or router reboot can assign a different IP to the ESP32 — breaking DNS across your home until you reconfigure everything. With <strong>Static IP enabled</strong>, DáUmBlock always keeps the same address (such as <span class="code">192.168.1.53</span>) for reliable 24/7 operation.',
+    't-faq-sum':'Troubleshooting (BOOT / RST, USB data cable & factory reset)',
+    't-q1':'Port does not appear or fails to connect (BOOT/RST mode)','t-a1':'1) Use a USB cable that carries data (charge-only cables will not work). 2) Close Arduino IDE or any Serial Monitor. 3) If it still fails to connect, hold the <strong>BOOT</strong> button, tap <strong>RST</strong> once, release <strong>RST</strong>, then release <strong>BOOT</strong>, and click Install again.',
+    't-q2':'Cannot open http://192.168.4.1 on my phone','t-a2':'Temporarily disable mobile data (4G/5G) while connected to <span class="code">DáUmBlock-Setup</span> and make sure you typed <span class="code">http://</span> (without "s") before <span class="code">192.168.4.1</span>.',
+    't-q3':'Forgot password, wrong Static IP, or changed router?','t-a3':'While the ESP32-C3 is powered on, hold the physical <strong>BOOT</strong> button for <strong>5 seconds</strong> until the blue LED flashes rapidly. It will reset cleanly back to <span class="code">DáUmBlock-Setup</span>.',
+    't-feat-sum':'Inside DáUmBlock &amp; technical specs',
+    't-f1-t':'64-bit Hash Engine','t-f1-d':'Converts official AdGuard Home and GitHub lists into 8-byte sorted hashes with a 16 KB RAM Bloom Filter — sub-millisecond lookups with automatic incremental background sync.',
+    't-f2-t':'Encrypted DNS (DoH)','t-f2-d':'Encrypts upstream queries over HTTPS (AdGuard DNS / Quad9 or custom server) to protect your home network privacy.',
+    't-f3-t':'Parental Controls','t-f3-d':'YouTube Restricted Mode (Moderate/Strict), forced SafeSearch, Bedtime schedule, categories (Adult, Gambling, Dating) and 20 1-click Apps &amp; Games.',
+    't-f4-t':'Native OS Trackers','t-f4-d':'Blocks built-in telemetry from Xiaomi, Samsung, Apple, Windows, and Smart TVs using official HaGeZi feeds.',
+    't-f5-t':'Home Device Names','t-f5-d':'Automatically discovers device names on your LAN with custom icons and per-device statistics.',
+    't-f6-t':'Built for 24/7 Uptime','t-f6-d':'Fast 32-entry RAM LRU cache, 30s hardware watchdog, auto-reconnect, and anti-neighbor Wi-Fi AP security.'
+  }
+};
+
+function setInstallState(st){
+  curState = st;
+  const info = STATES[curLang][st] || STATES.pt.wait;
+  const box = document.getElementById('status-box');
+  box.className = 'status-panel ' + info.cls;
+  document.getElementById('st-badge').textContent = info.badge;
+  document.getElementById('st-title').textContent = info.title;
+  document.getElementById('st-desc').textContent = info.desc;
+
+  [1,2,3,4].forEach(n=>{
+    const el = document.getElementById('fs-' + n);
+    el.classList.remove('active','done');
+    if(n < info.step) el.classList.add('done');
+    else if(n === info.step) el.classList.add('active');
+  });
+  ['wait','detect','flash','done','err'].forEach(k=>{
+    document.getElementById('chip-' + k).classList.toggle('active', k === st);
   });
 }
 
-setLang((navigator.language||'en').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+function onInstallClicked(){
+  setInstallState('detect');
+}
+
+// Observe esp-web-tools dialog lifecycle & Web Serial connect/disconnect events
+if('serial' in navigator){
+  navigator.serial.addEventListener('connect', ()=> setInstallState('detect'));
+  navigator.serial.addEventListener('disconnect', ()=> { if(curState === 'detect') setInstallState('wait'); });
+}
+const obs = new MutationObserver(()=>{
+  const dlg = document.querySelector('ewt-install-dialog');
+  if(!dlg || !dlg.shadowRoot) return;
+  const txt = (dlg.shadowRoot.textContent || '').toLowerCase();
+  if(txt.includes('failed') || txt.includes('error') || txt.includes('could not open')){
+    setInstallState('err');
+  } else if(txt.includes('installation complete') || txt.includes('installed!')){
+    setInstallState('done');
+  } else if(txt.includes('installing') || txt.includes('erasing') || txt.includes('writing') || txt.includes('%')){
+    setInstallState('flash');
+  }
+});
+obs.observe(document.body, { childList:true, subtree:true });
+
+function setLang(lang){
+  curLang = lang;
+  document.documentElement.lang = (lang === 'pt') ? 'pt-BR' : 'en';
+  document.getElementById('btn-pt').classList.toggle('active', lang === 'pt');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  const dict = I18N[lang];
+  Object.keys(dict).forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = dict[id];
+  });
+  setInstallState(curState);
+}
 </script>
 </body>
 </html>
