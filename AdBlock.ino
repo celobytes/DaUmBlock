@@ -1,20 +1,19 @@
 /*
  * ============================================================================
- * DáUmBlock (DaUmBlock) — ESP32-C3 Super Mini Home DNS AdBlocker & Privacy
+ * DáUmBlock (DaUmBlock) — Multi-Board ESP32 Home DNS AdBlocker & Privacy
  * ============================================================================
  * - Clean Green (#70ac76) & White Web Interface inspired by AdGuard Home
  * - Port 53 DNS Server with Encrypted DNS-over-HTTPS (DoH) Upstream
  * - 64-bit Hash Engine (FNV-1a) + 16 KB RAM Bloom Filter (AdGuard & HaGeZi)
  * - Parental Controls (YouTube Restricted Mode, SafeSearch, Bedtime, Categories,
  *   Apps & Games), Native OS Trackers, Device Name Discovery & Data Retention
- * - Optimized for 24/7 operation on ESP32-C3 Super Mini (4MB Flash)
+ * - Compatible with ESP32, ESP32-C3, ESP32-S2, ESP32-S3, ESP32-C6 (>= 4MB Flash)
  *
  * External libraries required: NONE (uses official ESP32 Arduino Core only)
  * Required Arduino IDE settings:
- *   - Board: ESP32C3 Dev Module
- *   - USB CDC On Boot: Enabled
+ *   - Board: Any ESP32 / ESP32-C3 / ESP32-S2 / ESP32-S3 / ESP32-C6 (>= 4MB Flash)
+ *   - USB CDC On Boot: Enabled (for native USB chips: C3 / S2 / S3 / C6)
  *   - Partition Scheme: No OTA (2MB APP/2MB SPIFFS)
- *   - CPU Frequency: 160MHz (WiFi)
  * ============================================================================
  */
 
@@ -63,8 +62,32 @@ static uint32_t gAutoBootSyncAtMs = 0;
 // ============================================================================
 // LED & Sync Lifecycle Helpers
 // ============================================================================
+inline void initStatusLed() {
+#ifdef PIN_STATUS_LED
+  int pin = (int)PIN_STATUS_LED;
+  if (pin >= 0) {
+  #ifdef SOC_GPIO_PIN_COUNT
+    if (pin < SOC_GPIO_PIN_COUNT) pinMode(pin, OUTPUT);
+  #else
+    pinMode(pin, OUTPUT);
+  #endif
+  }
+#endif
+}
+
 inline void setLed(bool on) {
-  digitalWrite(PIN_STATUS_LED, on ? LOW : HIGH);
+#ifdef PIN_STATUS_LED
+  int pin = (int)PIN_STATUS_LED;
+  if (pin >= 0) {
+  #if LED_ACTIVE_LOW
+    digitalWrite(pin, on ? LOW : HIGH);
+  #else
+    digitalWrite(pin, on ? HIGH : LOW);
+  #endif
+  }
+#else
+  (void)on;
+#endif
 }
 
 void onHashSyncLifecycle(bool starting) {
@@ -191,10 +214,11 @@ bool connectStationWifi(uint32_t timeoutMs) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.printf("\n=== DaUmBlock — ESP32-C3 DNS AdBlock & Privacidade (reset=%d) ===\n", (int)esp_reset_reason());
+  Serial.printf("\n=== DaUmBlock — %s DNS AdBlock & Privacidade (reset=%d) ===\n",
+                ESP.getChipModel(), (int)esp_reset_reason());
 
-  pinMode(PIN_STATUS_LED, OUTPUT);
-  pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
+  initStatusLed();
+  if ((int)PIN_BOOT_BUTTON >= 0) pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
   setLed(true);
 
   gFsMutex = xSemaphoreCreateMutex();
@@ -233,6 +257,7 @@ void setup() {
 // Background 24/7 Maintenance Tasks
 // ============================================================================
 void checkBootButtonFactoryReset() {
+  if ((int)PIN_BOOT_BUTTON < 0) return;
   if (digitalRead(PIN_BOOT_BUTTON) == LOW) {
     if (gBootBtnPressStartMs == 0) {
       gBootBtnPressStartMs = millis();

@@ -2,10 +2,10 @@
   <img src="docs/assets/logo-full.png" alt="DáUmBlock Logo" width="320" />
 </p>
 
-<h1 align="center">DáUmBlock — Whole-Home DNS AdBlocker on ESP32-C3</h1>
+<h1 align="center">DáUmBlock — Whole-Home DNS AdBlocker on ESP32</h1>
 
 <p align="center">
-  <strong>Turn a tiny ESP32-C3 Super Mini into a 24/7 whole-home AdBlocker, Encrypted DoH DNS Server &amp; Parental Control appliance — no Raspberry Pi, no coding required.</strong>
+  <strong>Turn any ESP32 board (ESP32, ESP32-C3, ESP32-S2, ESP32-S3, ESP32-C6 with Wi-Fi &amp; 4 MB+ Flash) into a 24/7 whole-home AdBlocker, Encrypted DoH DNS Server &amp; Parental Control appliance — no Raspberry Pi, no coding required.</strong>
 </p>
 
 <p align="center">
@@ -27,30 +27,40 @@
 
 ## Hardware Compatibility
 
-DáUmBlock is designed specifically for the **ESP32-C3 Super Mini (4 MB Flash)**:
+DáUmBlock supports **any ESP32 family board with Wi-Fi and at least 4 MB of Flash** (4 MB, 8 MB, or 16 MB). The [1-Click Web Installer](https://celobytes.github.io/DaUmBlock/) automatically detects your chip and flashes the right firmware:
+
+| Chip Family | Example Boards | BOOT Button (Factory Reset 5s) | Default Status LED |
+| :--- | :--- | :--- | :--- |
+| **ESP32 (Classic)** | ESP32 DevKit v1, WROOM-32, NodeMCU-32S | `GPIO 0` | `GPIO 2` (Active HIGH) |
+| **ESP32-C3** | ESP32-C3 Super Mini, ESP32-C3 DevKitM | `GPIO 9` | `GPIO 8` (Active LOW) |
+| **ESP32-S2** | ESP32-S2 Mini, ESP32-S2 DevKit | `GPIO 0` | `LED_BUILTIN` / `GPIO 15` |
+| **ESP32-S3** | ESP32-S3 DevKitC, Super Mini, Zero | `GPIO 0` | `LED_BUILTIN` (RGB) |
+| **ESP32-C6** | ESP32-C6 DevKitC (Wi-Fi 6 2.4 GHz) | `GPIO 9` | `LED_BUILTIN` (RGB) |
+
+> **Not compatible:** ESP8266, ESP32-H2 (no Wi-Fi), or modules with only 2 MB Flash.
+
+Example board reference (**ESP32-C3 Super Mini**):
 
 <p align="center">
-  <img src="docs/assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Compatibility Diagram" width="420" />
+  <img src="docs/assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Example Diagram" width="420" />
 </p>
 
-1. **USB-C port** (connects to your PC with a USB **data** cable)
-2. **Red Wi-Fi chip antenna**
-3. **BOOT button** (left of USB-C)
-4. **RST button** (right of USB-C)
-5. **ESP32-C3 chip (4 MB Flash)**
-6. **Blue status LED (GPIO 8)**
-
-> **How to confirm 4 MB Flash:** Almost all ESP32-C3 Super Mini boards sold today include **4 MB of built-in Flash**. Check that your board listing/label says **ESP32-C3 SuperMini 4MB** — the Web Installer also checks Flash size automatically before writing.
+1. **USB-C / Micro-USB port** (connects to your PC with a USB **data** cable)
+2. **2.4 GHz Wi-Fi antenna**
+3. **BOOT button** (hold 5s while powered on for Factory Reset)
+4. **RST / EN button** (reboots the board)
+5. **ESP32 / C3 / S2 / S3 / C6 chip (4 MB+ Flash)**
+6. **Status LED** (blinks on setup/sync/blocked queries)
 
 ---
 
 ## 4-Step Guided Setup (No Coding Required)
 
 ### Step 1 — Connect the Board (PC)
-Plug your **ESP32-C3 Super Mini** into your computer using a **USB data cable** *(thin charge-only cables will not show a serial port)*.
+Plug your **ESP32** board into your computer using a **USB data cable** *(thin charge-only cables will not show a serial port)*.
 
 ### Step 2 — Select the Serial Port
-Open **https://celobytes.github.io/DaUmBlock/** in Chrome or Edge, click **Install DáUmBlock now**, and select the port that appears when you plug in the board — usually named **`USB JTAG/serial debug unit (COM4)`** *(your COM number may differ)*:
+Open **https://celobytes.github.io/DaUmBlock/** in Chrome or Edge, click **Install DáUmBlock now**, and select the port that appears when you plug in the board — usually **`USB JTAG/serial debug unit`** (ESP32-C3/S3/C6) or **`CP210x` / `CH340`** (classic ESP32 DevKit):
 
 <p align="center">
   <img src="docs/assets/port-picker-win.svg" alt="Selecting the ESP32-C3 COM Port in Browser" width="420" />
@@ -68,7 +78,7 @@ Click **Connect** → **Install DáUmBlock** and wait about **15 seconds** until
   <img src="docs/assets/setup-phone-flow.svg" alt="Phone Wi-Fi Setup Flow" width="600" />
 </p>
 
-1. Once flashing completes, power the ESP32-C3 (you can even plug it into a regular USB charger). Its blue LED blinks slowly.
+1. Once flashing completes, power your ESP32 (you can even plug it into a regular USB charger). Its status LED blinks slowly.
 2. On your **phone** (or PC), join the temporary Wi-Fi network named **`DáUmBlock-Setup`** *(no initial password)*.
 3. Open Chrome/Safari and type **`http://192.168.4.1`** *(uses standard HTTP port **80** — just type `http://192.168.4.1` cleanly without `https`)*.
 4. **Account:** Create your admin username and password.
@@ -139,12 +149,12 @@ Replace `192.168.1.53` below with the IP address assigned to your DáUmBlock (**
 - **Browser says "Failed to open serial port" or board won't connect:**
   1. Close **Arduino IDE** or any other **Serial Monitor** holding the COM port.
   2. Switch to a verified **USB data cable** (some cables only deliver power).
-  3. Open **Windows Device Manager** (*Win + X → Device Manager → Ports (COM & LPT)*) and verify **`USB JTAG/serial debug unit`** appears.
-  4. **BOOT / RST Recovery Mode:** With the board plugged in, hold **BOOT**, tap **RST** once, release **RST**, then release **BOOT**, and click Install again.
+  3. Open **Windows Device Manager** (*Win + X → Device Manager → Ports (COM & LPT)*) and verify your board appears (`USB JTAG/serial debug unit`, `CP210x`, or `CH340`).
+  4. **BOOT / RST Recovery Mode:** With the board plugged in, hold **BOOT**, tap **RST** (or **EN**) once, release **RST**, then release **BOOT**, and click Install again.
 - **Cannot open `http://192.168.4.1` on phone:**
   Temporarily turn off mobile data (4G/5G) while connected to **`DáUmBlock-Setup`**, and make sure the URL starts with `http://` (not `https://`).
 - **Forgot password, mistyped Static IP, or changed router (Factory Reset):**
-  While the ESP32-C3 is powered on, hold the physical **BOOT** button (`GPIO 9`) for **5 seconds** until the blue LED blinks rapidly. It resets cleanly back to **`DáUmBlock-Setup`**.
+  While the ESP32 is powered on, hold the physical **BOOT** button (`GPIO 0` on ESP32/S2/S3, `GPIO 9` on C3/C6) for **5 seconds** until the LED blinks rapidly. It resets cleanly back to **`DáUmBlock-Setup`**.
 
 ---
 
@@ -177,13 +187,13 @@ Replace `192.168.1.53` below with the IP address assigned to your DáUmBlock (**
 
 Zero external libraries are required — only the official **esp32 by Espressif Systems** board package.
 
-1. Open `AdBlock.ino` in **Arduino IDE**.
+1. Open `AdBlock.ino` in **Arduino IDE** *(make sure the sketch folder is named `AdBlock` if opening directly in Arduino IDE)*.
 2. Under **Tools**, select:
-   - **Board**: `ESP32C3 Dev Module`
-   - **USB CDC On Boot**: `Enabled`
-   - **CPU Frequency**: `160MHz (WiFi)`
-   - **Flash Size**: `4MB (32Mb)`
+   - **Board**: Your target (`ESP32 Dev Module`, `ESP32C3 Dev Module`, `ESP32S2 Dev Module`, `ESP32S3 Dev Module`, or `ESP32C6 Dev Module`)
+   - **USB CDC On Boot**: `Enabled` *(for native-USB chips: C3 / S2 / S3 / C6)*
+   - **Flash Mode**: `DIO` *(recommended for broadest board compatibility)*
+   - **Flash Size**: `4MB (32Mb)` *(or larger)*
    - **Partition Scheme**: **`No OTA (2MB APP/2MB SPIFFS)`** *(Required)*
 3. Click **Upload**.
 
-To rebuild the web installer binaries for GitHub Pages after modifying code, simply run `build-web-installer.bat` on Windows.
+To rebuild all 5 chip binaries for GitHub Pages after modifying code, simply run `build-web-installer.bat` on Windows.

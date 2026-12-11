@@ -12,8 +12,13 @@
 #define DNS_UPSTREAM_LOCALPORT  53531
 #define DNS_DISCOVERY_LOCALPORT 53539
 #define DNS_MAX_PACKET          512
-#define DNS_PENDING_SLOTS       12
-#define DNS_CACHE_SLOTS         32
+#if defined(CONFIG_IDF_TARGET_ESP32S2)
+  #define DNS_PENDING_SLOTS     8
+  #define DNS_CACHE_SLOTS       12
+#else
+  #define DNS_PENDING_SLOTS     12
+  #define DNS_CACHE_SLOTS       32
+#endif
 #define DNS_CACHE_MAX_LEN       192
 #define DNS_RETRY_MS            800UL
 #define DNS_TIMEOUT_MS          2600UL

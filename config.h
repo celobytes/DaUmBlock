@@ -6,10 +6,78 @@
 #include <esp_system.h>
 
 // ============================================================================
-// ESP32-C3 Super Mini Hardware Definitions — DaUmBlock
+// Multi-Board ESP32 Hardware Definitions — DaUmBlock
+// Compatible with ESP32, ESP32-C3, ESP32-S2, ESP32-S3, ESP32-C6 (>= 4MB Flash)
+// Override any pin via build flags (-DPIN_STATUS_LED=...) if needed.
 // ============================================================================
-#define PIN_STATUS_LED       8   // Built-in LED on ESP32-C3 Super Mini (Active LOW)
-#define PIN_BOOT_BUTTON      9   // Built-in BOOT button (Active LOW, hold 5s = Factory Reset)
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  #ifndef PIN_STATUS_LED
+    #define PIN_STATUS_LED   8   // ESP32-C3 Super Mini built-in blue LED (Active LOW)
+  #endif
+  #ifndef LED_ACTIVE_LOW
+    #define LED_ACTIVE_LOW   1
+  #endif
+  #ifndef PIN_BOOT_BUTTON
+    #define PIN_BOOT_BUTTON  9   // Built-in BOOT button (Active LOW, hold 5s = Factory Reset)
+  #endif
+#elif defined(CONFIG_IDF_TARGET_ESP32C6)
+  #ifndef PIN_STATUS_LED
+    #ifdef LED_BUILTIN
+      #define PIN_STATUS_LED LED_BUILTIN
+    #else
+      #define PIN_STATUS_LED 8
+    #endif
+  #endif
+  #ifndef LED_ACTIVE_LOW
+    #define LED_ACTIVE_LOW   0
+  #endif
+  #ifndef PIN_BOOT_BUTTON
+    #define PIN_BOOT_BUTTON  9   // Built-in BOOT button on ESP32-C6
+  #endif
+#elif defined(CONFIG_IDF_TARGET_ESP32S3)
+  #ifndef PIN_STATUS_LED
+    #ifdef LED_BUILTIN
+      #define PIN_STATUS_LED LED_BUILTIN
+    #else
+      #define PIN_STATUS_LED -1
+    #endif
+  #endif
+  #ifndef LED_ACTIVE_LOW
+    #define LED_ACTIVE_LOW   0
+  #endif
+  #ifndef PIN_BOOT_BUTTON
+    #define PIN_BOOT_BUTTON  0   // Built-in BOOT button on ESP32-S3
+  #endif
+#elif defined(CONFIG_IDF_TARGET_ESP32S2)
+  #ifndef PIN_STATUS_LED
+    #ifdef LED_BUILTIN
+      #define PIN_STATUS_LED LED_BUILTIN
+    #else
+      #define PIN_STATUS_LED 15  // Common built-in LED on ESP32-S2 Mini / DevKit
+    #endif
+  #endif
+  #ifndef LED_ACTIVE_LOW
+    #define LED_ACTIVE_LOW   0
+  #endif
+  #ifndef PIN_BOOT_BUTTON
+    #define PIN_BOOT_BUTTON  0   // Built-in BOOT button on ESP32-S2
+  #endif
+#else
+  // Classic ESP32 (WROOM-32 / DevKit v1 / NodeMCU-32S) and other ESP32 targets
+  #ifndef PIN_STATUS_LED
+    #ifdef LED_BUILTIN
+      #define PIN_STATUS_LED LED_BUILTIN
+    #else
+      #define PIN_STATUS_LED 2   // Standard built-in blue LED on ESP32 DevKit (Active HIGH)
+    #endif
+  #endif
+  #ifndef LED_ACTIVE_LOW
+    #define LED_ACTIVE_LOW   0
+  #endif
+  #ifndef PIN_BOOT_BUTTON
+    #define PIN_BOOT_BUTTON  0   // Built-in BOOT button on ESP32
+  #endif
+#endif
 
 #define MAX_BLOCKLISTS       16
 #define MAX_CUSTOM_DOMAINS   160

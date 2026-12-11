@@ -13,10 +13,15 @@
 // ============================================================================
 // MicroShield 64-bit FNV-1a + SplitMix64 Bloom Filter + 64-Bucket LittleFS Store
 // ============================================================================
-#define BLOOM_BYTES            16384U                  // 16 KB (reused as sync buffer -> huge TLS heap headroom!)
-#define BLOOM_BITS             (BLOOM_BYTES * 8U)      // 131,072 bits
+#if defined(CONFIG_IDF_TARGET_ESP32S2)
+  #define BLOOM_BYTES            8192U                 // 8 KB compact Bloom/sync buffer for ESP32-S2 DRAM
+  #define BUCKET_BUF_HASHES      32U                   // 32 * 32 * 8B = 8,192B exact fit
+#else
+  #define BLOOM_BYTES            16384U                // 16 KB (reused as sync buffer -> huge TLS heap headroom!)
+  #define BUCKET_BUF_HASHES      64U                   // 32 * 64 * 8B = 16,384B exact fit (512B per flush!)
+#endif
+#define BLOOM_BITS             (BLOOM_BYTES * 8U)
 #define HASH_BUCKETS           32U                     // Top 5 bits of 64-bit hash (2x fewer flash files!)
-#define BUCKET_BUF_HASHES      64U                     // 32 * 64 * 8B = 16,384B exact fit (512B per flush!)
 #define MAX_HASHES_PER_BUCKET  3000U                   // 32 * 3,000 = 96,000 unique domains (768 KB -> always fits incremental merge!)
 #define MIN_FREE_FLASH_BYTES   (160U * 1024U)          // Reserve 160 KB free on LittleFS
 

@@ -469,7 +469,7 @@ details.adv[open] summary{margin-bottom:12px}
         <div class="card">
           <div class="card-head">
             <div>
-              <div class="card-title">Saúde do ESP32-C3 Super Mini (Operação 24/7)</div>
+              <div class="card-title" id="sys-chip-title">Saúde do ESP32 (Operação 24/7)</div>
               <div class="card-sub">Monitoramento de memória RAM, espaço em Flash LittleFS, sinal Wi-Fi e consultas criptografadas</div>
             </div>
             <span class="badge b-green" id="sys-uptime">Ligado há 0m</span>
@@ -599,7 +599,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title">Motor de Bloqueio em Hash 64-bit</div>
-              <div class="card-sub">Transforma listas enormes do GitHub / AdGuard em hashes de 8 bytes — cabem mais de 200 mil domínios no ESP32-C3</div>
+              <div class="card-sub">Transforma listas enormes do GitHub / AdGuard em hashes de 8 bytes — cabem mais de 200 mil domínios na Flash do ESP32</div>
             </div>
             <select id="sync-schedule" style="width:auto;padding:7px 11px" onchange="saveSyncSchedule()">
               <option value="0">Atualização Manual</option>
@@ -897,7 +897,7 @@ details.adv[open] summary{margin-bottom:12px}
           </div>
           <button class="btn btn-primary" onclick="saveAccountSettings()">Atualizar Login</button>
           <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
-          <p class="card-sub" style="margin-bottom:14px">Dica física: segurar o botão <strong>BOOT</strong> na placa ESP32-C3 por 5 segundos restaura o padrão de fábrica.</p>
+          <p class="card-sub" style="margin-bottom:14px">Dica física: segurar o botão <strong>BOOT</strong> na placa ESP32 por 5 segundos restaura o padrão de fábrica.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn btn-outline" onclick="confirmAction('Reiniciar DáUmBlock?','O DNS ficará fora por ~4 segundos enquanto o ESP32 reinicia.',rebootDevice)">Reiniciar ESP32</button>
             <button class="btn btn-danger" onclick="confirmAction('Reset de Fábrica?','ATENÇÃO: Apagará conta, Wi-Fi, listas e todas as configurações!',factoryReset)">Reset de Fábrica</button>
@@ -1339,9 +1339,11 @@ async function loadDashboard(){
       $('k-ratio').textContent = fmtBytes(hashBytes) + ' na Flash';
     }
 
+    if(d.chipModel && $('sys-chip-title')) $('sys-chip-title').textContent = `Saúde do ${d.chipModel} (Operação 24/7)`;
     $('sys-uptime').textContent = 'Ligado há ' + fmtUptime(d.uptimeSec||0);
     $('sys-ram').textContent = `${fmtBytes(d.freeHeap)} livres`;
-    const ramPct = Math.max(5, Math.min(100, Math.round((1 - (d.freeHeap/327680))*100)));
+    const totalHeap = d.totalHeap || 327680;
+    const ramPct = Math.max(5, Math.min(100, Math.round((1 - (d.freeHeap/totalHeap))*100)));
     $('bar-ram').style.width = ramPct+'%';
     $('sys-flash').textContent = `${fmtBytes(d.fsUsed)} / ${fmtBytes(d.fsTotal)}`;
     const fsPct = d.fsTotal ? Math.max(2, Math.min(100, Math.round((d.fsUsed*100)/d.fsTotal))) : 0;

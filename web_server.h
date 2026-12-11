@@ -331,7 +331,9 @@ inline void handleDashboard() {
   out += "\"syncRunning\":" + String(gHashEngine.sync.running ? "true" : "false") + ",";
 
   out += "\"uptimeSec\":" + String(millis() / 1000UL) + ",";
+  out += "\"chipModel\":\""; appendJsonEscaped(out, ESP.getChipModel()); out += "\",";
   out += "\"freeHeap\":" + String(ESP.getFreeHeap()) + ",";
+  out += "\"totalHeap\":" + String(ESP.getHeapSize()) + ",";
   out += "\"fsUsed\":" + String(LittleFS.usedBytes()) + ",";
   out += "\"fsTotal\":" + String(LittleFS.totalBytes()) + ",";
   out += "\"cacheUsed\":" + String(gDnsServer.getCacheUsedCount()) + ",";

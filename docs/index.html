@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>DáUmBlock — Instalador Web ESP32-C3 / Web Installer</title>
+<title>DáUmBlock — Instalador Web ESP32 / Web Installer</title>
 <link rel="icon" type="image/png" href="assets/logo-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -148,6 +148,13 @@ esp-web-install-button{
   font-size:13.5px;font-weight:700;color:var(--muted);margin-bottom:34px;padding:6px 12px
 }
 .trust-item{display:inline-flex;align-items:center;gap:6px}
+.chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  background:var(--primary-soft);border:1px solid var(--border-strong);
+  color:#1b4322;font-size:13px;font-weight:800
+}
+.chip-pill small{font-weight:600;color:var(--muted)}
 .trust-dot{width:7px;height:7px;border-radius:999px;background:var(--primary-light)}
 
 /* Soft Section Cards */
@@ -287,7 +294,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
   <section class="hero">
     <img src="assets/logo-full.png" alt="DáUmBlock" class="hero-logo">
     <h1 id="t-hero-title">Bloqueie anúncios na casa toda com 1 clique</h1>
-    <p class="hero-desc" id="t-hero-sub">Instale no seu ESP32-C3 Super Mini direto pelo navegador em menos de 1 minuto — grava no computador via USB e configura o Wi-Fi pelo celular.</p>
+    <p class="hero-desc" id="t-hero-sub">Instale em qualquer placa da família ESP32 (com Wi-Fi e 4 MB+ de Flash) direto pelo navegador em menos de 1 minuto — grava no computador via USB e configura o Wi-Fi pelo celular.</p>
 
     <!-- Compact 4-Step Visual Progress -->
     <div class="flow-bar">
@@ -297,7 +304,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
       </div>
       <div class="flow-step" id="fs-2">
         <div class="fs-top"><span class="fs-num">2</span><span class="fs-title" id="t-f2-step">Selecione a porta</span></div>
-        <div class="fs-sub" id="t-f2-next">USB JTAG/serial</div>
+        <div class="fs-sub" id="t-f2-next">USB / CP210x / CH340</div>
       </div>
       <div class="flow-step" id="fs-3">
         <div class="fs-top"><span class="fs-num">3</span><span class="fs-title" id="t-f3-step">Grave o firmware</span></div>
@@ -334,7 +341,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
       </esp-web-install-button>
 
       <p class="port-line" id="t-port-hint">
-        Selecione a porta que aparece ao conectar — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>
+        Selecione a porta USB da sua placa — ex.: <span class="code">USB JTAG/serial</span>, <span class="code">CP210x</span> ou <span class="code">CH340 (COMx)</span> (o chip é detectado automaticamente!)
       </p>
       <a href="#port-help-acc" class="help-link" onclick="openAccordion('port-help-acc')" id="t-help-link">
         Não sabe qual porta escolher ou deu erro?
@@ -364,25 +371,33 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
 
   <!-- COMPATIBILITY CARD -->
   <section class="card">
-    <div class="card-title" id="t-comp-title">Placa compatível: ESP32-C3 Super Mini (4 MB)</div>
-    <p class="card-sub" id="t-comp-sub">Compare a placa que você tem na mão com o desenho abaixo para confirmar que é a mesma:</p>
+    <div class="card-title" id="t-comp-title">Placas compatíveis: Família ESP32 com Wi-Fi (4 MB+ Flash)</div>
+    <p class="card-sub" id="t-comp-sub">O instalador detecta automaticamente o chip conectado e grava o firmware certo. Compatível com qualquer placa ESP32 com Wi-Fi e pelo menos 4 MB de Flash:</p>
+
+    <div class="chip-list">
+      <span class="chip-pill">ESP32 <small>(WROOM / DevKit / NodeMCU)</small></span>
+      <span class="chip-pill">ESP32-C3 <small>(Super Mini / DevKit)</small></span>
+      <span class="chip-pill">ESP32-S3 <small>(DevKit / Super Mini / Zero)</small></span>
+      <span class="chip-pill">ESP32-S2 <small>(Mini / DevKit)</small></span>
+      <span class="chip-pill">ESP32-C6 <small>(Wi-Fi 6 / DevKit)</small></span>
+    </div>
 
     <div class="compat-grid">
       <div class="board-figure">
-        <img src="assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Diagram">
+        <img src="assets/esp32-c3-board.svg" alt="ESP32-C3 Super Mini Example Diagram">
       </div>
       <div>
         <ul class="legend-list">
-          <li class="legend-item"><span class="l-num">1</span><span id="t-leg-1">Porta USB-C (ligar no PC)</span></li>
-          <li class="legend-item"><span class="l-num">2</span><span id="t-leg-2">Antena Wi-Fi vermelha</span></li>
-          <li class="legend-item"><span class="l-num">3</span><span id="t-leg-3">Botão BOOT (esquerda)</span></li>
-          <li class="legend-item"><span class="l-num">4</span><span id="t-leg-4">Botão RST (direita)</span></li>
-          <li class="legend-item"><span class="l-num">5</span><span id="t-leg-5">Chip ESP32-C3 (4 MB Flash)</span></li>
-          <li class="legend-item"><span class="l-num">6</span><span id="t-leg-6">LED azul de atividade</span></li>
+          <li class="legend-item"><span class="l-num">1</span><span id="t-leg-1">Porta USB-C ou Micro-USB (ligar no PC)</span></li>
+          <li class="legend-item"><span class="l-num">2</span><span id="t-leg-2">Antena Wi-Fi 2.4 GHz integrada</span></li>
+          <li class="legend-item"><span class="l-num">3</span><span id="t-leg-3">Botão BOOT (segurar 5s = Reset de fábrica)</span></li>
+          <li class="legend-item"><span class="l-num">4</span><span id="t-leg-4">Botão RST / EN (reiniciar placa)</span></li>
+          <li class="legend-item"><span class="l-num">5</span><span id="t-leg-5">Chip ESP32 / C3 / S2 / S3 / C6 (4 MB+ Flash)</span></li>
+          <li class="legend-item"><span class="l-num">6</span><span id="t-leg-6">LED de status (pisca em bloqueios/setup)</span></li>
         </ul>
         <div class="check-box">
-          <strong id="t-flash-chk-t">Como saber se a minha placa tem 4 MB?</strong>
-          <span id="t-flash-chk-d">Quase todas as ESP32-C3 Super Mini vendidas hoje já vêm com <strong>4 MB de memória Flash</strong>. Confira se a etiqueta/anúncio diz <strong>ESP32-C3 SuperMini 4MB</strong> — e o próprio instalador confere a memória automaticamente antes de gravar.</span>
+          <strong id="t-flash-chk-t">Requisitos mínimos de hardware</strong>
+          <span id="t-flash-chk-d">Funciona em qualquer placa da família <strong>ESP32 com Wi-Fi e 4 MB ou mais de Flash</strong> (4 MB, 8 MB ou 16 MB). <em>Não compatível com ESP8266, ESP32-H2 (sem Wi-Fi) ou módulos de 2 MB.</em> O exemplo acima mostra a <strong>ESP32-C3 Super Mini</strong>, mas você pode usar DevKit padrão, S3, S2 ou C6 sem mudar nada.</span>
         </div>
       </div>
     </div>
@@ -395,10 +410,10 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
       <div class="port-guide-grid">
         <img src="assets/port-picker-win.svg" alt="Exemplo de seleção da porta COM do ESP32-C3">
         <div>
-          <p id="t-port-g1">Quando clicar em instalar, o navegador pode listar portas Bluetooth ou de sistema. Escolha sempre <span class="code">USB JTAG/serial debug unit (COM4)</span> (o número <span class="code">COM</span> pode mudar em cada PC) e clique em <strong>Conectar</strong>.</p>
+          <p id="t-port-g1">Quando clicar em instalar, o navegador pode listar portas Bluetooth ou de sistema. Escolha a porta da sua placa — geralmente <span class="code">USB JTAG/serial debug unit</span> (ESP32-C3/S3/C6) ou <span class="code">CP210x / CH340</span> (ESP32 DevKit padrão) e clique em <strong>Conectar</strong>.</p>
           <ul class="list-clean">
             <li id="t-port-g2"><strong>Truque infalível:</strong> na dúvida, desconecte o cabo, clique em Instalar para ver as portas existentes, feche, plugue o cabo de novo e escolha a <strong>porta nova que apareceu</strong>.</li>
-            <li id="t-port-g3"><strong>Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e confira <em>USB JTAG/serial debug unit</em>.</li>
+            <li id="t-port-g3"><strong>Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e confira se aparece <em>USB JTAG/serial</em>, <em>CP210x</em> ou <em>CH340</em>.</li>
             <li id="t-port-g4"><strong>Se não abrir a porta:</strong> feche Arduino IDE ou Monitor Serial, troque para outro cabo USB de dados (cabos só de carga não funcionam) ou teste outra porta USB.</li>
           </ul>
         </div>
@@ -541,7 +556,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
         </div>
         <div class="faq-item">
           <strong id="t-q3">Esqueci a senha, errei o IP fixo ou troquei de roteador (Reset)</strong>
-          <p id="t-a3">Com o ESP32-C3 ligado na energia, segure o botão físico <strong>BOOT</strong> por <strong>5 segundos</strong> até o LED azul piscar rápido. Ele apaga tudo e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.</p>
+          <p id="t-a3">Com o ESP32 ligado na energia, segure o botão físico <strong>BOOT</strong> por <strong>5 segundos</strong> até o LED piscar rápido. Ele apaga tudo e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.</p>
         </div>
       </div>
     </div>
@@ -562,7 +577,7 @@ footer{text-align:center;color:var(--muted);font-size:13.5px;margin-top:34px}
     </div>
   </details>
 
-  <footer>DáUmBlock &bull; Open-Source ESP32-C3 DNS AdBlocker &bull; Powered by ESP Web Tools</footer>
+  <footer>DáUmBlock &bull; Open-Source Multi-Board ESP32 DNS AdBlocker &bull; Powered by ESP Web Tools</footer>
 </main>
 
 <div id="toast" class="toast">Copiado!</div>
@@ -574,14 +589,14 @@ let curState = 'wait';
 const STATES = {
   pt: {
     wait:   { cls:'st-wait',   step:1, badge:'Aguardando conexão:',          desc:'Conecte o cabo USB de dados no computador e clique no botão verde acima.' },
-    detect: { cls:'st-detect', step:2, badge:'Placa detectada:',             desc:'Escolha "USB JTAG/serial debug unit (COM4)" na janela e clique em Conectar.' },
+    detect: { cls:'st-detect', step:2, badge:'Placa detectada:',             desc:'Escolha a porta USB da placa (USB JTAG/serial, CP210x ou CH340) na janela e clique em Conectar.' },
     flash:  { cls:'st-flash',  step:3, badge:'Gravando firmware...',         desc:'Mantenha o cabo firme e aguarde ~15 segundos sem fechar esta aba.' },
     done:   { cls:'st-done',   step:4, badge:'Instalação concluída!',        desc:'Conecte seu celular no Wi-Fi "DáUmBlock-Setup", abra http://192.168.4.1 e ative o IP Fixo.' },
     err:    { cls:'st-err',    step:2, badge:'Não foi possível abrir a porta:', desc:'Feche Arduino IDE / Monitor Serial, troque para outro cabo USB de dados e confira o Gerenciador de Dispositivos.' }
   },
   en: {
     wait:   { cls:'st-wait',   step:1, badge:'Waiting for connection:',      desc:'Plug a USB data cable into your computer and click the green button above.' },
-    detect: { cls:'st-detect', step:2, badge:'Board detected:',              desc:'Select "USB JTAG/serial debug unit (COM4)" in the popup and click Connect.' },
+    detect: { cls:'st-detect', step:2, badge:'Board detected:',              desc:'Select your board USB port (USB JTAG/serial, CP210x, or CH340) in the popup and click Connect.' },
     flash:  { cls:'st-flash',  step:3, badge:'Flashing firmware...',         desc:'Keep the USB cable steady and wait ~15 seconds without closing this tab.' },
     done:   { cls:'st-done',   step:4, badge:'Installation complete!',       desc:'Join "DáUmBlock-Setup" Wi-Fi on your phone, open http://192.168.4.1, and enable Static IP.' },
     err:    { cls:'st-err',    step:2, badge:'Could not open serial port:',  desc:'Close Arduino IDE / Serial Monitor, try a different USB data cable, and check Device Manager.' }
@@ -592,9 +607,9 @@ const I18N = {
   pt: {
     't-gh-btn':'Ver no GitHub',
     't-hero-title':'Bloqueie anúncios na casa toda com 1 clique',
-    't-hero-sub':'Instale no seu ESP32-C3 Super Mini direto pelo navegador em menos de 1 minuto — grava no computador via USB e configura o Wi-Fi pelo celular.',
+    't-hero-sub':'Instale em qualquer placa da família ESP32 (com Wi-Fi e 4 MB+ de Flash) direto pelo navegador em menos de 1 minuto — grava no computador via USB e configura o Wi-Fi pelo celular.',
     't-f1-step':'Conecte a placa','t-f1-next':'Cabo USB no PC',
-    't-f2-step':'Selecione a porta','t-f2-next':'USB JTAG/serial',
+    't-f2-step':'Selecione a porta','t-f2-next':'USB / CP210x / CH340',
     't-f3-step':'Grave o firmware','t-f3-next':'~15 segundos',
     't-f4-step':'Configure o Wi-Fi','t-f4-next':'Pelo celular',
     't-install-label':'Instalar DáUmBlock agora (via USB no PC)',
@@ -603,19 +618,19 @@ const I18N = {
     't-mob-copy':'Copiar link para abrir no PC','t-mob-go':'Já gravei → Ir para o Passo 4',
     't-notall-t':'Página precisa estar em HTTPS',
     't-notall':'Abra este instalador pelo link seguro HTTPS (GitHub Pages) para liberar a porta USB do navegador.',
-    't-port-hint':'Selecione a porta que aparece ao conectar — geralmente <span class="code">USB JTAG/serial debug unit (COM4)</span>',
+    't-port-hint':'Selecione a porta USB da sua placa — ex.: <span class="code">USB JTAG/serial</span>, <span class="code">CP210x</span> ou <span class="code">CH340 (COMx)</span> (o chip é detectado automaticamente!)',
     't-help-link':'Não sabe qual porta escolher ou deu erro?',
     't-st-err-link':'Deu erro na porta?',
     't-tr-1':'100% Gratuito','t-tr-2':'Open Source','t-tr-3':'Roda local na sua casa','t-tr-4':'Sem mensalidade',
-    't-comp-title':'Placa compatível: ESP32-C3 Super Mini (4 MB)',
-    't-comp-sub':'Compare a placa que você tem na mão com o desenho abaixo para confirmar que é a mesma:',
-    't-leg-1':'Porta USB-C (ligar no PC)','t-leg-2':'Antena Wi-Fi vermelha','t-leg-3':'Botão BOOT (esquerda)','t-leg-4':'Botão RST (direita)','t-leg-5':'Chip ESP32-C3 (4 MB Flash)','t-leg-6':'LED azul de atividade',
-    't-flash-chk-t':'Como saber se a minha placa tem 4 MB?',
-    't-flash-chk-d':'Quase todas as ESP32-C3 Super Mini vendidas hoje já vêm com <strong>4 MB de memória Flash</strong>. Confira se a etiqueta/anúncio diz <strong>ESP32-C3 SuperMini 4MB</strong> — e o próprio instalador confere a memória automaticamente antes de gravar.',
+    't-comp-title':'Placas compatíveis: Família ESP32 com Wi-Fi (4 MB+ Flash)',
+    't-comp-sub':'O instalador detecta automaticamente o chip conectado e grava o firmware certo. Compatível com qualquer placa ESP32 com Wi-Fi e pelo menos 4 MB de Flash:',
+    't-leg-1':'Porta USB-C ou Micro-USB (ligar no PC)','t-leg-2':'Antena Wi-Fi 2.4 GHz integrada','t-leg-3':'Botão BOOT (segurar 5s = Reset de fábrica)','t-leg-4':'Botão RST / EN (reiniciar placa)','t-leg-5':'Chip ESP32 / C3 / S2 / S3 / C6 (4 MB+ Flash)','t-leg-6':'LED de status (pisca em bloqueios/setup)',
+    't-flash-chk-t':'Requisitos mínimos de hardware',
+    't-flash-chk-d':'Funciona em qualquer placa da família <strong>ESP32 com Wi-Fi e 4 MB ou mais de Flash</strong> (4 MB, 8 MB ou 16 MB). <em>Não compatível com ESP8266, ESP32-H2 (sem Wi-Fi) ou módulos de 2 MB.</em> O exemplo acima mostra a <strong>ESP32-C3 Super Mini</strong>, mas você pode usar DevKit padrão, S3, S2 ou C6 sem mudar nada.',
     't-port-acc-sum':'Como identificar a porta certa no Windows (e o que fazer se der erro)',
-    't-port-g1':'Quando clicar em instalar, o navegador pode listar portas Bluetooth ou de sistema. Escolha sempre <span class="code">USB JTAG/serial debug unit (COM4)</span> (o número <span class="code">COM</span> pode mudar em cada PC) e clique em <strong>Conectar</strong>.',
+    't-port-g1':'Quando clicar em instalar, o navegador pode listar portas Bluetooth ou de sistema. Escolha a porta da sua placa — geralmente <span class="code">USB JTAG/serial debug unit</span> (ESP32-C3/S3/C6) ou <span class="code">CP210x / CH340</span> (ESP32 DevKit padrão) e clique em <strong>Conectar</strong>.',
     't-port-g2':'<strong>Truque infalível:</strong> na dúvida, desconecte o cabo, clique em Instalar para ver as portas existentes, feche, plugue o cabo de novo e escolha a <strong>porta nova que apareceu</strong>.',
-    't-port-g3':'<strong>Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e confira <em>USB JTAG/serial debug unit</em>.',
+    't-port-g3':'<strong>Gerenciador de Dispositivos:</strong> aperte Windows + X → <em>Gerenciador de Dispositivos</em> → abra <strong>Portas (COM e LPT)</strong> e confira se aparece <em>USB JTAG/serial</em>, <em>CP210x</em> ou <em>CH340</em>.',
     't-port-g4':'<strong>Se não abrir a porta:</strong> feche Arduino IDE ou Monitor Serial, troque para outro cabo USB de dados (cabos só de carga não funcionam) ou teste outra porta USB.',
     't-step4-title':'Passo 4: Configure o Wi-Fi pelo celular',
     't-step4-sub':'Terminou de gravar no computador? Agora você pode até ligar o ESP32 em uma tomada USB comum e terminar tudo pelo celular:',
@@ -664,7 +679,7 @@ const I18N = {
     't-faq-sum':'Solução de problemas (BOOT / RST, cabo USB e reset de fábrica)',
     't-q1':'A porta não aparece ou falha na hora de conectar (Modo BOOT/RST)','t-a1':'1) Use um cabo USB de dados (cabos só de carga não transferem dados). 2) Feche o Arduino IDE ou qualquer Monitor Serial aberto. 3) Se ainda falhar ao conectar, segure o botão <strong>BOOT</strong>, dê um toque rápido em <strong>RST</strong>, solte <strong>RST</strong> e depois solte <strong>BOOT</strong> — e clique em Instalar novamente.',
     't-q2':'Não consigo abrir http://192.168.4.1 pelo celular','t-a2':'Desative o 4G/5G temporariamente enquanto estiver no Wi-Fi <span class="code">DáUmBlock-Setup</span> e confira se digitou <span class="code">http://</span> (sem "s") antes de <span class="code">192.168.4.1</span>.',
-    't-q3':'Esqueci a senha, errei o IP fixo ou troquei de roteador (Reset)','t-a3':'Com o ESP32-C3 ligado na energia, segure o botão físico <strong>BOOT</strong> por <strong>5 segundos</strong> até o LED azul piscar rápido. Ele apaga tudo e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.',
+    't-q3':'Esqueci a senha, errei o IP fixo ou troquei de roteador (Reset)','t-a3':'Com o ESP32 ligado na energia, segure o botão físico <strong>BOOT</strong> por <strong>5 segundos</strong> até o LED piscar rápido. Ele apaga tudo e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.',
     't-feat-sum':'O que vem no DáUmBlock &amp; detalhes técnicos',
     't-f1-t':'Motor de Hash 64-bit','t-f1-d':'Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter de 16 KB na RAM — bloqueio instantâneo com atualização incremental em segundo plano.',
     't-f2-t':'DNS Privado (DoH)','t-f2-d':'Consultas criptografadas via HTTPS (AdGuard DNS / Quad9 ou servidor personalizado) protegendo a privacidade da rede doméstica.',
@@ -676,9 +691,9 @@ const I18N = {
   en: {
     't-gh-btn':'View on GitHub',
     't-hero-title':'Block ads across your entire home in 1 click',
-    't-hero-sub':'Install DáUmBlock on your ESP32-C3 Super Mini right from your browser in under 1 minute — flashes via PC USB and configures Wi-Fi from your phone.',
+    't-hero-sub':'Install DáUmBlock on any ESP32 family board (with Wi-Fi and 4 MB+ Flash) right from your browser in under 1 minute — flashes via PC USB and configures Wi-Fi from your phone.',
     't-f1-step':'Connect board','t-f1-next':'USB cable to PC',
-    't-f2-step':'Select port','t-f2-next':'USB JTAG/serial',
+    't-f2-step':'Select port','t-f2-next':'USB / CP210x / CH340',
     't-f3-step':'Flash firmware','t-f3-next':'~15 seconds',
     't-f4-step':'Setup Wi-Fi','t-f4-next':'From phone',
     't-install-label':'Install DáUmBlock now (via PC USB)',
@@ -687,19 +702,19 @@ const I18N = {
     't-mob-copy':'Copy link to open on PC','t-mob-go':'Already flashed → Go to Step 4',
     't-notall-t':'HTTPS is required',
     't-notall':'Open this installer over HTTPS (GitHub Pages) so your browser can access USB serial ports.',
-    't-port-hint':'Select the port that appears when plugged in — usually <span class="code">USB JTAG/serial debug unit (COM4)</span>',
+    't-port-hint':'Select your board USB port — e.g. <span class="code">USB JTAG/serial</span>, <span class="code">CP210x</span> or <span class="code">CH340 (COMx)</span> (chip is auto-detected!)',
     't-help-link':'Not sure which port to pick or got an error?',
     't-st-err-link':'Port error?',
     't-tr-1':'100% Free','t-tr-2':'Open Source','t-tr-3':'Runs locally at home','t-tr-4':'No subscription',
-    't-comp-title':'Compatible board: ESP32-C3 Super Mini (4 MB)',
-    't-comp-sub':'Compare the board in your hand with the diagram below to confirm compatibility:',
-    't-leg-1':'USB-C port (plug into PC)','t-leg-2':'Red Wi-Fi chip antenna','t-leg-3':'BOOT button (left)','t-leg-4':'RST button (right)','t-leg-5':'ESP32-C3 chip (4 MB Flash)','t-leg-6':'Blue activity LED',
-    't-flash-chk-t':'How do I confirm my board has 4 MB Flash?',
-    't-flash-chk-d':'Almost all ESP32-C3 Super Mini boards sold today include <strong>4 MB built-in Flash</strong>. Check that your listing/label says <strong>ESP32-C3 SuperMini 4MB</strong> — and the installer automatically verifies Flash size before writing.',
+    't-comp-title':'Compatible boards: ESP32 Family with Wi-Fi (4 MB+ Flash)',
+    't-comp-sub':'The installer automatically detects your connected chip and flashes the right firmware. Compatible with any ESP32 board with Wi-Fi and at least 4 MB Flash:',
+    't-leg-1':'USB-C or Micro-USB port (plug into PC)','t-leg-2':'Built-in 2.4 GHz Wi-Fi antenna','t-leg-3':'BOOT button (hold 5s = Factory Reset)','t-leg-4':'RST / EN button (reboot board)','t-leg-5':'ESP32 / C3 / S2 / S3 / C6 chip (4 MB+ Flash)','t-leg-6':'Status LED (blinks on blocks/setup)',
+    't-flash-chk-t':'Minimum hardware requirements',
+    't-flash-chk-d':'Works on any <strong>ESP32 family board with Wi-Fi and 4 MB+ Flash</strong> (4 MB, 8 MB, or 16 MB). <em>Not compatible with ESP8266, ESP32-H2 (no Wi-Fi), or 2 MB modules.</em> The diagram above shows an <strong>ESP32-C3 Super Mini</strong> as an example, but standard ESP32 DevKit, S3, S2, and C6 work out of the box.',
     't-port-acc-sum':'How to pick the right port on Windows (and fix errors)',
-    't-port-g1':'When you click Install, your browser may list Bluetooth or system ports. Always choose <span class="code">USB JTAG/serial debug unit (COM4)</span> (your COM number may vary) and click <strong>Connect</strong>.',
+    't-port-g1':'When you click Install, your browser may list Bluetooth or system ports. Choose your board port — usually <span class="code">USB JTAG/serial debug unit</span> (ESP32-C3/S3/C6) or <span class="code">CP210x / CH340</span> (standard ESP32 DevKit) and click <strong>Connect</strong>.',
     't-port-g2':'<strong>Foolproof trick:</strong> if unsure, unplug the cable, click Install to see existing ports, close it, plug the cable back in, and pick the <strong>newly added port</strong>.',
-    't-port-g3':'<strong>Device Manager:</strong> press Win + X → <em>Device Manager</em> → expand <strong>Ports (COM &amp; LPT)</strong> and verify <em>USB JTAG/serial debug unit</em>.',
+    't-port-g3':'<strong>Device Manager:</strong> press Win + X → <em>Device Manager</em> → expand <strong>Ports (COM &amp; LPT)</strong> and verify <em>USB JTAG/serial</em>, <em>CP210x</em>, or <em>CH340</em>.',
     't-port-g4':'<strong>If port fails to open:</strong> close Arduino IDE or any Serial Monitor, try a verified USB data cable (charge-only cables do not work), or switch USB ports.',
     't-step4-title':'Step 4: Set up Wi-Fi from your phone',
     't-step4-sub':'Finished flashing on your computer? You can now plug the ESP32 into any USB wall adapter and complete setup from your phone:',
@@ -748,7 +763,7 @@ const I18N = {
     't-faq-sum':'Troubleshooting (BOOT / RST, USB data cable & factory reset)',
     't-q1':'Port does not appear or fails to connect (BOOT/RST mode)','t-a1':'1) Use a USB data cable (charge-only cables cannot transfer data). 2) Close Arduino IDE or any Serial Monitor. 3) If it still fails, hold <strong>BOOT</strong>, tap <strong>RST</strong> once, release <strong>RST</strong>, then release <strong>BOOT</strong>, and click Install again.',
     't-q2':'Cannot open http://192.168.4.1 on my phone','t-a2':'Temporarily disable mobile data (4G/5G) while connected to <span class="code">DáUmBlock-Setup</span> and make sure the address starts with <span class="code">http://</span> (no "s").',
-    't-q3':'Forgot password, wrong Static IP, or changed router (Reset)','t-a3':'While the ESP32-C3 is powered on, hold the physical <strong>BOOT</strong> button for <strong>5 seconds</strong> until the blue LED blinks fast. It resets cleanly back to <span class="code">DáUmBlock-Setup</span>.',
+    't-q3':'Forgot password, wrong Static IP, or changed router (Reset)','t-a3':'While the ESP32 is powered on, hold the physical <strong>BOOT</strong> button for <strong>5 seconds</strong> until the LED blinks fast. It resets cleanly back to <span class="code">DáUmBlock-Setup</span>.',
     't-feat-sum':'Inside DáUmBlock &amp; technical specs',
     't-f1-t':'64-bit Hash Engine','t-f1-d':'Converts official AdGuard Home and GitHub lists into 8-byte sorted hashes with a 16 KB RAM Bloom Filter — sub-millisecond lookups with automatic incremental background sync.',
     't-f2-t':'Encrypted DNS (DoH)','t-f2-d':'Encrypts upstream queries over HTTPS (AdGuard DNS / Quad9 or custom server) to protect your home network privacy.',

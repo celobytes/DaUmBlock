@@ -6,12 +6,18 @@
 #include <time.h>
 #include "config.h"
 
-#define QUERY_LOG_SIZE     60
-#define BLOCKED_LOG_SIZE   80
+#if defined(CONFIG_IDF_TARGET_ESP32S2)
+  #define QUERY_LOG_SIZE     20
+  #define BLOCKED_LOG_SIZE   24
+  #define MAX_KNOWN_CLIENTS  16
+#else
+  #define QUERY_LOG_SIZE     60
+  #define BLOCKED_LOG_SIZE   80
+  #define MAX_KNOWN_CLIENTS  28
+#endif
 #define TOP_TABLE_SIZE     20
 #define TOP_REPORT_COUNT   10
 #define MAX_HISTORY_DAYS   90
-#define MAX_KNOWN_CLIENTS  28
 
 enum QueryStatus : uint8_t {
   QS_ALLOWED          = 0,
