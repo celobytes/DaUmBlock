@@ -6,6 +6,7 @@
 #include <WiFiClientSecure.h>
 #include "config.h"
 #include "hash_engine.h"
+#include "local_dns.h"
 #include "stats.h"
 
 #define DNS_PORT                53
@@ -1016,6 +1017,43 @@ private:
     return false;
   }
 
+  void sendLocalDnsReply(const IPAddress &cip, uint16_t cport, int qEndOffset,
+                         const LocalDnsRecord *rec) {
+    // QR=1, AA=1 (Authoritative for local DNS), preserve RD, RA=1, RCODE=0 (NOERROR)
+    pktBuf[2] = (uint8_t)(0x84 | (pktBuf[2] & 0x01));
+    pktBuf[3] = 0x80;
+    pktBuf[4] = 0x00; pktBuf[5] = 0x01;
+    pktBuf[8] = 0x00; pktBuf[9] = 0x00;
+    pktBuf[10] = 0x00; pktBuf[11] = 0x00;
+
+    int respLen = qEndOffset;
+    if (rec && rec->type == LOCAL_DNS_TYPE_A && respLen + 16 <= DNS_MAX_PACKET) {
+      pktBuf[6] = 0x00; pktBuf[7] = 0x01;
+      pktBuf[respLen++] = 0xC0; pktBuf[respLen++] = 0x0C; // Name pointer to QNAME
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x01; // TYPE A
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x01; // CLASS IN
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x00;
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x3C; // TTL 60s
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x04; // RDLENGTH 4
+      for (int i = 0; i < 4; i++) pktBuf[respLen++] = rec->ip[i];
+    } else if (rec && rec->type == LOCAL_DNS_TYPE_AAAA && respLen + 28 <= DNS_MAX_PACKET) {
+      pktBuf[6] = 0x00; pktBuf[7] = 0x01;
+      pktBuf[respLen++] = 0xC0; pktBuf[respLen++] = 0x0C; // Name pointer to QNAME
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x1C; // TYPE AAAA
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x01; // CLASS IN
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x00;
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x3C; // TTL 60s
+      pktBuf[respLen++] = 0x00; pktBuf[respLen++] = 0x10; // RDLENGTH 16
+      for (int i = 0; i < 16; i++) pktBuf[respLen++] = rec->ip[i];
+    } else {
+      pktBuf[6] = 0x00; pktBuf[7] = 0x00; // NODATA
+    }
+
+    clientUdp.beginPacket(cip, cport);
+    clientUdp.write(pktBuf, respLen);
+    clientUdp.endPacket();
+  }
+
   void sendSafeRedirectReply(const IPAddress &cip, uint16_t cport, int qEndOffset,
                              uint16_t qtype, const IPAddress &targetIp) {
     pktBuf[2] = 0x81; pktBuf[3] = 0x80;
@@ -1118,6 +1156,21 @@ private:
       captiveIp = saved;
       gStats.recordQuery(domain, clientIpRaw, qtype, QS_ALLOWED, (uint16_t)(millis() - t0));
       return;
+    }
+
+    // Custom Local DNS Records (active even when adblock filter is paused/off)
+    if (qclass == 1 || qclass == 255) {
+      LocalDnsRecord localRec;
+      LocalDnsMatchResult lres = gLocalDns.resolve(domain, qtype, localRec);
+      if (lres == LDNS_MATCH_RECORD) {
+        sendLocalDnsReply(cip, cport, qEndOffset, &localRec);
+        gStats.recordQuery(domain, clientIpRaw, qtype, QS_LOCAL_DNS, (uint16_t)(millis() - t0));
+        return;
+      } else if (lres == LDNS_MATCH_NODATA) {
+        sendLocalDnsReply(cip, cport, qEndOffset, nullptr);
+        gStats.recordQuery(domain, clientIpRaw, qtype, QS_LOCAL_DNS, (uint16_t)(millis() - t0));
+        return;
+      }
     }
 
     // Only filter when protection is active (when paused/off, pass straight through!)

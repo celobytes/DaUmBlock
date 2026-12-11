@@ -8,6 +8,7 @@
 #include "config.h"
 #include "stats.h"
 #include "hash_engine.h"
+#include "local_dns.h"
 #include "dns_server.h"
 #include "logo_assets.h"
 #include "web_ui.h"
@@ -308,6 +309,7 @@ inline void handleDashboard() {
   out += "\"youtubeRestrict\":" + String(gConfig.youtubeRestrictMode) + ",";
   out += "\"safeSearch\":" + String(gConfig.safeSearchEnabled ? "true" : "false") + ",";
   out += "\"bedtimeActive\":" + String(gHashEngine.isBedtimeNow() ? "true" : "false") + ",";
+  out += "\"localDnsCount\":" + String(gLocalDns.enabledCount()) + ",";
 
   bool protActive = gDnsServer.isProtectionActiveNow();
   uint32_t pauseRem = gDnsServer.getPauseRemainingSec();
@@ -704,6 +706,68 @@ inline void handleRuleRemove() {
   sendJsonOk();
 }
 
+// ============================================================================
+// Local DNS Records Handlers
+// ============================================================================
+inline void handleGetLocalDns() {
+  if (!requireAuth()) return;
+  addSecurityHeaders();
+  gWebServer.send(200, "application/json", gLocalDns.toJson());
+}
+
+inline void handleLocalDnsAdd() {
+  if (!requireAuth(true)) return;
+  String dom = gWebServer.arg("domain");
+  String ip  = gWebServer.arg("ip");
+  const char *err = nullptr;
+  if (gLocalDns.addRecord(dom.c_str(), ip.c_str(), &err)) {
+    gDnsServer.clearCache();
+    sendJsonOk();
+  } else {
+    sendJsonErr(400, err ? err : "Erro ao adicionar registro local");
+  }
+}
+
+inline void handleLocalDnsUpdate() {
+  if (!requireAuth(true)) return;
+  if (!gWebServer.hasArg("idx")) { sendJsonErr(400, "Indice ausente"); return; }
+  int idx = gWebServer.arg("idx").toInt();
+  String dom = gWebServer.arg("domain");
+  String ip  = gWebServer.arg("ip");
+  const char *err = nullptr;
+  if (gLocalDns.updateRecord(idx, dom.c_str(), ip.c_str(), &err)) {
+    gDnsServer.clearCache();
+    sendJsonOk();
+  } else {
+    sendJsonErr(400, err ? err : "Erro ao atualizar registro local");
+  }
+}
+
+inline void handleLocalDnsToggle() {
+  if (!requireAuth(true)) return;
+  if (!gWebServer.hasArg("idx")) { sendJsonErr(400, "Indice ausente"); return; }
+  int idx = gWebServer.arg("idx").toInt();
+  bool en = (gWebServer.arg("enabled") == "1");
+  if (gLocalDns.toggleRecord(idx, en)) {
+    gDnsServer.clearCache();
+    sendJsonOk();
+  } else {
+    sendJsonErr(400, "Registro nao encontrado");
+  }
+}
+
+inline void handleLocalDnsDelete() {
+  if (!requireAuth(true)) return;
+  if (!gWebServer.hasArg("idx")) { sendJsonErr(400, "Indice ausente"); return; }
+  int idx = gWebServer.arg("idx").toInt();
+  if (gLocalDns.deleteRecord(idx)) {
+    gDnsServer.clearCache();
+    sendJsonOk();
+  } else {
+    sendJsonErr(400, "Registro nao encontrado");
+  }
+}
+
 inline void handleGetSettings() {
   if (!requireAuth()) return;
   addSecurityHeaders();
@@ -939,6 +1003,12 @@ inline void setupWebServerRoutes() {
   gWebServer.on("/api/filters/toggle", HTTP_POST, handleFilterToggle);
   gWebServer.on("/api/rules/add", HTTP_POST, handleRuleAdd);
   gWebServer.on("/api/rules/remove", HTTP_POST, handleRuleRemove);
+
+  gWebServer.on("/api/local-dns", HTTP_GET, handleGetLocalDns);
+  gWebServer.on("/api/local-dns/add", HTTP_POST, handleLocalDnsAdd);
+  gWebServer.on("/api/local-dns/update", HTTP_POST, handleLocalDnsUpdate);
+  gWebServer.on("/api/local-dns/toggle", HTTP_POST, handleLocalDnsToggle);
+  gWebServer.on("/api/local-dns/delete", HTTP_POST, handleLocalDnsDelete);
 
   gWebServer.on("/api/settings", HTTP_GET, handleGetSettings);
   gWebServer.on("/api/settings/dns", HTTP_POST, handleSaveDnsSettings);

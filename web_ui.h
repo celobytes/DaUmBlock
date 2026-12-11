@@ -164,6 +164,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-sh
 .b-red{background:var(--danger-soft);color:var(--danger)}
 .b-purple{background:var(--purple-soft);color:var(--purple)}
 .b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-blue{background:#e6f2fc;color:#1d6fa5}
 
 /* Subtabs & Segmented Selector */
 .subtabs{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:3px;flex-wrap:wrap}
@@ -699,6 +700,7 @@ details.adv[open] summary{margin-bottom:12px}
                 <option value="3">App / Jogo</option>
                 <option value="9">Horário de Pausa</option>
                 <option value="8">YouTube Restrito / SafeSearch</option>
+                <option value="10">DNS Local</option>
                 <option value="2">Manual</option>
               </select>
               <input id="ql-search" type="text" placeholder="Buscar domínio, aparelho ou IP..." style="width:220px;padding:7px 11px" oninput="renderQueryLog()">
@@ -739,6 +741,7 @@ details.adv[open] summary{margin-bottom:12px}
         <div style="margin-bottom:18px">
           <div class="subtabs">
             <button id="cs-dns" class="subtab active" onclick="setCfgSub('dns')">DNS &amp; Privacidade (DoH)</button>
+            <button id="cs-localdns" class="subtab" onclick="setCfgSub('localdns')">DNS Local</button>
             <button id="cs-net" class="subtab" onclick="setCfgSub('net')">Rede &amp; Anti-Vizinhos</button>
             <button id="cs-data" class="subtab" onclick="setCfgSub('data')">Dados &amp; Retenção</button>
             <button id="cs-sys" class="subtab" onclick="setCfgSub('sys')">Conta &amp; Sistema</button>
@@ -807,6 +810,53 @@ details.adv[open] summary{margin-bottom:12px}
             <button class="btn btn-primary" onclick="saveDnsSettings()">Salvar Configurações DNS</button>
             <button class="btn btn-outline" onclick="clearDnsCache()">Limpar Cache DNS</button>
           </div>
+        </div>
+
+        <!-- Sub: DNS Local -->
+        <div id="cfg-localdns" class="card hidden">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Registros de DNS Local</div>
+              <div class="card-sub">Aponte domínios personalizados da sua rede local (ex: <span class="mono">servidor.local</span>, <span class="mono">nas.lan</span> ou curinga <span class="mono">*.lab.home</span>) para endereços IPv4 (A) ou IPv6 (AAAA)</div>
+            </div>
+            <span class="badge b-blue" id="ldns-count">0 / 64</span>
+          </div>
+
+          <div class="banner" style="font-size:12.5px">
+            <div><strong>Registro automático:</strong> <span class="mono" id="ldns-auto-host">daumblock.local</span> &rarr; <span class="mono" id="ldns-auto-ip">...</span> (painel do DáUmBlock). Registros locais continuam funcionando mesmo se o bloqueio de anúncios estiver pausado.</div>
+          </div>
+
+          <div style="padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);margin-bottom:16px">
+            <div style="font-weight:700;font-size:14px;margin-bottom:10px">Adicionar Registro DNS Local</div>
+            <div class="grid-2" style="gap:10px;margin-bottom:10px">
+              <div class="field" style="margin:0">
+                <label>Domínio (ou curinga *.)</label>
+                <input id="ldns-dom" type="text" placeholder="Ex: nas.local ou *.lab.home" onkeydown="if(event.key==='Enter')addLocalDns()">
+              </div>
+              <div class="field" style="margin:0">
+                <label>Endereço IP (IPv4 ou IPv6)</label>
+                <input id="ldns-ip" type="text" list="local-dns-ips" placeholder="Ex: 192.168.1.50 ou fd00::50" onkeydown="if(event.key==='Enter')addLocalDns()">
+                <datalist id="local-dns-ips"></datalist>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <small style="color:var(--muted)">O tipo (<span class="mono">A</span> ou <span class="mono">AAAA</span>) é detectado automaticamente pelo IP informado.</small>
+              <button class="btn btn-primary btn-sm" onclick="addLocalDns()">+ Adicionar Registro</button>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div style="font-weight:700;font-size:14px">Registros Cadastrados</div>
+            <input id="ldns-search" type="text" placeholder="Buscar domínio ou IP..." style="width:220px;padding:7px 11px" oninput="renderLocalDns()">
+          </div>
+
+          <div class="table-wrap desktop-log-table">
+            <table>
+              <thead><tr><th>Ativo</th><th>Domínio</th><th>Tipo</th><th>Endereço IP</th><th>Ações</th></tr></thead>
+              <tbody id="ldns-body"></tbody>
+            </table>
+          </div>
+          <div id="ldns-mobile" class="log-cards-mobile"></div>
         </div>
 
         <!-- Sub: Rede & Anti-Vizinhos -->
@@ -986,6 +1036,26 @@ details.adv[open] summary{margin-bottom:12px}
   </div>
 </div>
 
+<!-- Modal: Edit Local DNS Record -->
+<div id="modal-localdns" class="modal-bg hidden" onclick="if(event.target===this)closeLocalDnsModal()">
+  <div class="modal-box">
+    <div class="modal-title">Editar Registro DNS Local</div>
+    <div class="modal-sub">Atualize o domínio ou endereço IP de destino (IPv4 ou IPv6)</div>
+    <div class="field">
+      <label>Domínio (ou curinga *.)</label>
+      <input id="mld-dom" type="text" placeholder="Ex: nas.local ou *.lab.home" onkeydown="if(event.key==='Enter')saveLocalDnsModal()">
+    </div>
+    <div class="field">
+      <label>Endereço IP (IPv4 ou IPv6)</label>
+      <input id="mld-ip" type="text" list="local-dns-ips" placeholder="Ex: 192.168.1.50 ou fd00::50" onkeydown="if(event.key==='Enter')saveLocalDnsModal()">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeLocalDnsModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveLocalDnsModal()">Salvar Alterações</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Confirm Action -->
 <div id="modal-confirm" class="modal-bg hidden" onclick="if(event.target===this)closeConfirmModal()">
   <div class="modal-box">
@@ -1079,6 +1149,7 @@ let gState = {
   currentTab:'dashboard', cfgSub:'dns',
   syncTimer:null, dashTimer:null,
   modalDevIp:'', modalDevIcon:0, confirmCb:null,
+  localDns:[], localDnsMax:64, modalLdnsIdx:-1,
   catalogCache:null, listUrls:new Set(), wasSyncing:false
 };
 
@@ -1270,18 +1341,20 @@ function switchTab(tab){
   if(tab==='parental') loadRules();
   if(tab==='privacy'){ loadLists(); loadRules(); }
   if(tab==='querylog') loadQueryLog();
-  if(tab==='settings'){ loadSettings(); updateGuideIps(); }
+  if(tab==='settings'){ loadSettings(); loadLocalDns(); updateGuideIps(); }
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
 function setCfgSub(sub){
   gState.cfgSub = sub;
-  ['dns','net','data','sys','guide'].forEach(s=>{
+  ['dns','localdns','net','data','sys','guide'].forEach(s=>{
     $('cs-'+s).classList.toggle('active', s===sub);
     $('cfg-'+s).classList.toggle('hidden', s!==sub);
   });
+  if(sub==='localdns') loadLocalDns();
   if(sub==='guide') updateGuideIps();
 }
+function openLocalDnsTab(){ switchTab('settings'); setCfgSub('localdns'); }
 
 // ==================== DASHBOARD & DEVICES ====================
 async function loadDashboard(){
@@ -1321,7 +1394,9 @@ async function loadDashboard(){
     else if(d.youtubeRestrict===1) pills += `<span class="badge b-green">YouTube Restrito: Moderado</span>`;
     if(d.safeSearch) pills += `<span class="badge b-green">SafeSearch Ativo</span>`;
     if(d.bedtimeActive) pills += `<span class="badge b-purple">Horário de Pausa Ativo</span>`;
+    if(d.localDnsCount>0) pills += `<span class="badge b-blue">DNS Local: ${d.localDnsCount}</span>`;
     $('hero-pills').innerHTML = pills;
+    updateLocalDnsIpSuggestions(d.topClients||[]);
 
     $('k-total').textContent = fmtNum(d.totalQueries);
     $('k-ret').textContent = `Retenção: ${d.retentionDays||30} dias`;
@@ -1759,6 +1834,7 @@ function statusBadge(s){
   if(s===7) return '<span class="badge b-red">Categoria</span>';
   if(s===8) return '<span class="badge b-purple">YouTube Restrito / Safe</span>';
   if(s===9) return '<span class="badge b-purple">Horário de Pausa</span>';
+  if(s===10) return '<span class="badge b-blue">DNS Local</span>';
   if(s===4) return '<span class="badge b-purple">Whitelist</span>';
   if(s===5) return '<span class="badge b-ok">Cache RAM</span>';
   return '<span class="badge b-green">Permitido</span>';
@@ -1787,7 +1863,10 @@ function renderQueryLog(){
 
   rows.forEach(e=>{
     const isB = (e.status===1||e.status===2||e.status===3||e.status===6||e.status===7||e.status===9);
+    const isLocal = (e.status===10);
     const actType = isB ? 'allow' : 'deny';
+    const btnCls = isLocal ? 'btn-outline' : (isB ? 'btn-success' : 'btn-danger');
+    const btnTxt = isLocal ? 'Gerenciar' : (isB ? 'Liberar' : 'Bloquear');
     const cliHtml = e.clientName
       ? `<strong>${esc(e.clientName)}</strong><div class="mono" style="font-size:11px;color:var(--muted)">${esc(e.client)}</div>`
       : `<span class="mono">${esc(e.client)}</span>`;
@@ -1799,16 +1878,16 @@ function renderQueryLog(){
       <td><span class="badge b-green">${qTypeName(e.qtype)}</span></td>
       <td>${cliHtml}</td>
       <td class="mono">${e.lat} ms</td>
-      <td><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></td>`;
-    tr.querySelector('button').onclick = ()=>quickRule(actType, e.domain);
+      <td><button class="btn ${btnCls} btn-sm">${btnTxt}</button></td>`;
+    tr.querySelector('button').onclick = isLocal ? openLocalDnsTab : ()=>quickRule(actType, e.domain);
     body.appendChild(tr);
 
     const mc = document.createElement('div');
     mc.className = 'log-mcard';
     mc.innerHTML = `<div class="log-mtop">${statusBadge(e.status)}<span class="mono" style="color:var(--muted);font-size:11.5px">${fmtTime(e.ts)} &bull; ${e.lat} ms</span></div>
       <div class="log-mdom mono">${esc(e.domain)}</div>
-      <div class="log-mbot"><span style="font-size:12px;color:var(--muted)">${esc(e.clientName||e.client)} (${qTypeName(e.qtype)})</span><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></div>`;
-    mc.querySelector('button').onclick = ()=>quickRule(actType, e.domain);
+      <div class="log-mbot"><span style="font-size:12px;color:var(--muted)">${esc(e.clientName||e.client)} (${qTypeName(e.qtype)})</span><button class="btn ${btnCls} btn-sm">${btnTxt}</button></div>`;
+    mc.querySelector('button').onclick = isLocal ? openLocalDnsTab : ()=>quickRule(actType, e.domain);
     mob.appendChild(mc);
   });
 }
@@ -1816,6 +1895,100 @@ async function quickRule(type, domain){
   const r = await api('/api/rules/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`type=${type}&domain=${encodeURIComponent(domain)}`});
   if(r.ok){ toast((type==='deny'?'Bloqueado: ':'Liberado: ')+domain); loadQueryLog(); }
   else toast(r.error||'Erro ao aplicar regra');
+}
+
+// ==================== LOCAL DNS RECORDS ====================
+function updateLocalDnsIpSuggestions(clients){
+  const dl = $('local-dns-ips');
+  if(!dl) return;
+  dl.innerHTML = (clients||[]).map(c=>`<option value="${esc(c.ip)}">${esc(c.name||c.ip)}</option>`).join('');
+}
+async function loadLocalDns(){
+  try{
+    const d = await api('/api/local-dns');
+    gState.localDns = d.records || [];
+    gState.localDnsMax = d.max || 64;
+    if($('ldns-count')) $('ldns-count').textContent = `${gState.localDns.length} / ${gState.localDnsMax}`;
+    if($('ldns-auto-host')) $('ldns-auto-host').textContent = (gState.hostname||'daumblock')+'.local';
+    if($('ldns-auto-ip')) $('ldns-auto-ip').textContent = gState.ip || '192.168.1.53';
+    renderLocalDns();
+  }catch(e){}
+}
+function renderLocalDns(){
+  const q = ($('ldns-search')?$('ldns-search').value:'').toLowerCase().trim();
+  const rows = (gState.localDns||[]).filter(r=>{
+    if(!q) return true;
+    return r.domain.toLowerCase().includes(q) || r.ip.toLowerCase().includes(q) || r.type.toLowerCase().includes(q);
+  });
+  const body = $('ldns-body'), mob = $('ldns-mobile');
+  if(!body || !mob) return;
+  body.innerHTML = ''; mob.innerHTML = '';
+  if(!rows.length){
+    const msg = (gState.localDns||[]).length ? 'Nenhum registro encontrado com esse filtro.' : 'Nenhum registro DNS local cadastrado ainda.';
+    body.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">${msg}</td></tr>`;
+    mob.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;font-size:13px">${msg}</div>`;
+    return;
+  }
+  rows.forEach(r=>{
+    const typeBadges = `<span class="badge b-blue">${esc(r.type)}</span>` + (r.wildcard ? ' <span class="badge b-purple">Curinga</span>' : '');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><label class="switch"><input type="checkbox" ${r.enabled?'checked':''}><span class="slider"></span></label></td>
+      <td class="mono" style="font-weight:700">${esc(r.domain)}</td>
+      <td>${typeBadges}</td>
+      <td class="mono">${esc(r.ip)}</td>
+      <td><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" data-act="edit">Editar</button><button class="btn btn-danger btn-sm" data-act="del">Excluir</button></div></td>`;
+    tr.querySelector('input').onchange = (ev)=>toggleLocalDns(r.idx, ev.target.checked);
+    tr.querySelector('[data-act="edit"]').onclick = ()=>openLocalDnsModal(r.idx);
+    tr.querySelector('[data-act="del"]').onclick = ()=>confirmAction('Excluir registro DNS local?', `Remover "${r.domain}" (${r.ip})?`, ()=>deleteLocalDns(r.idx));
+    body.appendChild(tr);
+
+    const mc = document.createElement('div');
+    mc.className = 'log-mcard';
+    mc.innerHTML = `<div class="log-mtop"><div>${typeBadges}</div><label class="switch"><input type="checkbox" ${r.enabled?'checked':''}><span class="slider"></span></label></div>
+      <div class="log-mdom mono">${esc(r.domain)}</div>
+      <div class="log-mbot"><span class="mono" style="color:var(--primary);font-weight:700">${esc(r.ip)}</span>
+      <div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" data-act="edit">Editar</button><button class="btn btn-danger btn-sm" data-act="del">Excluir</button></div></div>`;
+    mc.querySelector('input').onchange = (ev)=>toggleLocalDns(r.idx, ev.target.checked);
+    mc.querySelector('[data-act="edit"]').onclick = ()=>openLocalDnsModal(r.idx);
+    mc.querySelector('[data-act="del"]').onclick = ()=>confirmAction('Excluir registro DNS local?', `Remover "${r.domain}" (${r.ip})?`, ()=>deleteLocalDns(r.idx));
+    mob.appendChild(mc);
+  });
+}
+async function addLocalDns(){
+  const dom = $('ldns-dom').value.trim();
+  const ip  = $('ldns-ip').value.trim();
+  if(!dom || !ip){ toast('Informe o domínio e o endereço IP'); return; }
+  const r = await api('/api/local-dns/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`domain=${encodeURIComponent(dom)}&ip=${encodeURIComponent(ip)}`});
+  if(r.ok){ $('ldns-dom').value=''; $('ldns-ip').value=''; toast('Registro DNS local adicionado!'); loadLocalDns(); loadDashboard(); }
+  else toast(r.error||'Erro ao adicionar registro');
+}
+async function toggleLocalDns(idx, en){
+  const r = await api('/api/local-dns/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}&enabled=${en?1:0}`});
+  if(r.ok){ toast(en ? 'Registro ativado!' : 'Registro desativado'); loadLocalDns(); loadDashboard(); }
+  else toast(r.error||'Erro ao alterar registro');
+}
+function openLocalDnsModal(idx){
+  const rec = (gState.localDns||[]).find(x=>x.idx===idx);
+  if(!rec) return;
+  gState.modalLdnsIdx = idx;
+  $('mld-dom').value = rec.domain;
+  $('mld-ip').value = rec.ip;
+  $('modal-localdns').classList.remove('hidden');
+  setTimeout(()=>$('mld-dom').focus(), 50);
+}
+function closeLocalDnsModal(){ $('modal-localdns').classList.add('hidden'); }
+async function saveLocalDnsModal(){
+  const dom = $('mld-dom').value.trim();
+  const ip  = $('mld-ip').value.trim();
+  if(!dom || !ip){ toast('Informe o domínio e o endereço IP'); return; }
+  const r = await api('/api/local-dns/update',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${gState.modalLdnsIdx}&domain=${encodeURIComponent(dom)}&ip=${encodeURIComponent(ip)}`});
+  if(r.ok){ closeLocalDnsModal(); toast('Registro DNS local atualizado!'); loadLocalDns(); loadDashboard(); }
+  else toast(r.error||'Erro ao atualizar registro');
+}
+async function deleteLocalDns(idx){
+  const r = await api('/api/local-dns/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}`});
+  if(r.ok){ toast('Registro DNS local removido'); loadLocalDns(); loadDashboard(); }
+  else toast(r.error||'Erro ao remover registro');
 }
 
 // ==================== SETTINGS ====================

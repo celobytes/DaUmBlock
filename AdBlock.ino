@@ -28,6 +28,7 @@
 #include "config.h"
 #include "stats.h"
 #include "hash_engine.h"
+#include "local_dns.h"
 #include "dns_server.h"
 #include "web_ui.h"
 #include "web_server.h"
@@ -42,6 +43,7 @@ int16_t gListLastStatus[MAX_BLOCKLISTS] = {0};
 
 StatsEngine gStats;
 HashEngine gHashEngine;
+LocalDnsEngine gLocalDns;
 AdBlockDnsServer gDnsServer;
 WebServer gWebServer(80);
 
@@ -231,6 +233,7 @@ void setup() {
   }
   loadConfig();
   gStats.begin();
+  gLocalDns.begin();
   gHashEngine.begin(onHashSyncLifecycle, isDohTlsReleased);
   Serial.printf("[FS] LittleFS: %u / %u bytes usados\n",
                 (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes());

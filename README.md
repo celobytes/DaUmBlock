@@ -174,6 +174,8 @@ Replace `192.168.1.53` below with the IP address assigned to your DáUmBlock (**
   - **Content Categories** (Adult/Pornography, Gambling, Dating, Social Media) and **20 1-Click Apps & Games** (TikTok, Instagram, Roblox, Fortnite, Minecraft, Free Fire, etc.).
 - **Native OS Tracker Blocking**
   - Built-in instant protection + official **HaGeZi** feeds for Xiaomi, Samsung, Apple, Windows/Office, Smart TVs (LG/Roku), Android, and Huawei/Oppo/Vivo.
+- **Local DNS Records (Custom A / AAAA & Wildcards)**
+  - Create up to 64 custom local DNS records (IPv4 `A`, IPv6 `AAAA`, and `*.domain` wildcards) to map homelab services and LAN devices (e.g., `nas.local`, `homeassistant.lan`, `*.lab.home`) directly from the web UI, persisted on LittleFS and active even while ad blocking is paused.
 - **Home Device Discovery & Custom Names**
   - Automatically discovers device names on your LAN via NetBIOS, Router Reverse PTR, and mDNS — plus easy custom names and device icons (*Phone, PC, Smart TV, Console, Tablet*).
 - **Security & 24/7 Stability**
