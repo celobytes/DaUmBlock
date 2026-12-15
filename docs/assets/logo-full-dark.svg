@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" fill="none">
+  <g>
+    <path d="M10 52L54 14L92 46" stroke="#78CC80" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 24V40" stroke="#78CC80" stroke-width="10.5" stroke-linecap="round"/>
+    <path d="M22 44V90C22 96.6 27.4 102 34 102H52" stroke="#78CC80" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M75 32C65.5 39.2 55 43 43 44.5V67C43 87.5 57.5 103.5 75 110C92.5 103.5 107 87.5 107 67V44.5C95 43 84.5 39.2 75 32Z" fill="#FFFFFF" fill-opacity="0.01" stroke="#78CC80" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M62 69.5L71.5 79L89.5 60.5" stroke="#78CC80" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="122" y="59" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="40" font-weight="800" letter-spacing="-1" fill="#EDF2EE">DáUm</text>
+  <text x="122" y="100" font-family="Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="42" font-weight="800" letter-spacing="-1" fill="#78CC80">Block</text>
+</svg>

@@ -1,110 +1,163 @@
 #pragma once
 #include <Arduino.h>
 
-// DáUmBlock — Green (#70ac76) & White Web UI with Embedded Logos & AdGuard Filter Catalog
+// DáUmBlock — Refined Light/Dark Web UI with Vector Branding, SVG Donuts & Brand Badges
 static const char WEB_UI_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>DáUmBlock — Proteção DNS &amp; Controle Parental</title>
-<link rel="icon" type="image/png" href="/logo-icon.png">
+<link rel="icon" type="image/svg+xml" href="/logo-icon.svg">
+<script>(function(){try{var t=localStorage.getItem('daumblock_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <style>
 :root{
-  --bg:#f4faf4;
+  --bg:#f6f8f7;
   --surface:#ffffff;
-  --surface-2:#f8fcf8;
-  --border:#d8ebd9;
-  --border-strong:#b5d8b7;
-  --primary:#5a9660;
-  --primary-light:#70ac76;
-  --primary-soft:#e7f4e8;
-  --primary-hover:#4b8050;
-  --text:#1f2933;
-  --muted:#5f6f65;
-  --danger:#d64545;
-  --danger-soft:#fdecec;
-  --success:#2f855a;
-  --success-soft:#e3f6ea;
-  --warn:#c47a13;
-  --warn-soft:#fef4e0;
-  --purple:#6d5bd0;
-  --purple-soft:#efecfc;
+  --surface-2:#f9faf9;
+  --border:rgba(15,23,42,.08);
+  --border-strong:rgba(15,23,42,.15);
+  --primary:#44814b;
+  --primary-light:#5ea366;
+  --primary-soft:rgba(94,163,102,.12);
+  --primary-hover:#386d3e;
+  --text:#141c17;
+  --muted:#606f66;
+  --danger:#d94141;
+  --danger-soft:rgba(217,65,65,.11);
+  --success:#1f8a52;
+  --success-soft:rgba(31,138,82,.12);
+  --warn:#c67d10;
+  --warn-soft:rgba(198,125,16,.13);
+  --purple:#6c5ce7;
+  --purple-soft:rgba(108,92,231,.12);
   --radius:16px;
-  --shadow:0 4px 20px rgba(74,128,79,.08);
-  --sidebar-w:248px;
+  --shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04);
+  --shadow-lg:0 12px 32px rgba(15,23,42,.10);
+  --sidebar-w:252px;
+  --tip-bg:#141c17;
+  --tip-fg:#ffffff;
+  --track:#e6ece8;
+}
+[data-theme="dark"]{
+  --bg:#0d120f;
+  --surface:#151c18;
+  --surface-2:#1b241f;
+  --border:rgba(255,255,255,.08);
+  --border-strong:rgba(255,255,255,.16);
+  --primary:#6bc074;
+  --primary-light:#7ed187;
+  --primary-soft:rgba(107,192,116,.15);
+  --primary-hover:#83d68c;
+  --text:#edf2ee;
+  --muted:#8d9e93;
+  --danger:#f06565;
+  --danger-soft:rgba(240,101,101,.16);
+  --success:#45c482;
+  --success-soft:rgba(69,196,130,.15);
+  --warn:#f0a93b;
+  --warn-soft:rgba(240,169,59,.16);
+  --purple:#9b8ef5;
+  --purple-soft:rgba(155,142,245,.16);
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 22px rgba(0,0,0,.22);
+  --shadow-lg:0 16px 40px rgba(0,0,0,.45);
+  --tip-bg:#edf2ee;
+  --tip-fg:#141c17;
+  --track:rgba(255,255,255,.09);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.48;min-height:100vh;-webkit-font-smoothing:antialiased}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
 button,input,select,textarea{font-family:inherit;font-size:14px}
 .hidden{display:none!important}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.tnum{font-variant-numeric:tabular-nums}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(94,163,102,.48)}70%{box-shadow:0 0 0 8px rgba(94,163,102,0)}100%{box-shadow:0 0 0 0 rgba(94,163,102,0)}}
+@keyframes shimmer{0%{opacity:.45}50%{opacity:.9}100%{opacity:.45}}
+.tab-anim{animation:fadeUp .18s ease-out}
+.sk{display:inline-block;min-width:60px;height:1em;border-radius:6px;background:var(--track);animation:shimmer 1.2s infinite;vertical-align:middle}
+
+/* Inline Vector Brand Lockup */
+.brand-lock{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:var(--text);user-select:none}
+.brand-lock svg{height:38px;width:38px;flex-shrink:0}
+.brand-lock.lg svg{height:52px;width:52px}
+.brand-lock.sm svg{height:28px;width:28px}
+.brand-word{display:flex;flex-direction:column;line-height:1.02;font-weight:800;letter-spacing:-.03em;text-align:left}
+.brand-word .bw-top{font-size:17px;color:var(--text)}
+.brand-word .bw-bot{font-size:18px;color:var(--primary-light)}
+.brand-lock.lg .bw-top{font-size:23px}
+.brand-lock.lg .bw-bot{font-size:24px}
+.brand-lock.sm .bw-top{font-size:13.5px}
+.brand-lock.sm .bw-bot{font-size:14px}
 
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 16px;border-radius:11px;border:1px solid transparent;font-weight:600;cursor:pointer;transition:.16s all;white-space:nowrap}
 .btn svg{width:16px;height:16px;flex-shrink:0}
-.btn-primary{background:linear-gradient(135deg,#7cb982,#5c9a62);color:#fff;box-shadow:0 3px 12px rgba(90,150,96,.28)}
-.btn-primary:hover{filter:brightness(1.05);transform:translateY(-1px)}
-.btn-outline{background:#fff;color:var(--primary);border-color:var(--border-strong)}
-.btn-outline:hover{background:var(--primary-soft)}
-.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:#f8c7c7}
-.btn-danger:hover{background:#fad4d4}
-.btn-success{background:var(--success-soft);color:var(--success);border-color:#b2e2c6}
+.btn-primary{background:linear-gradient(135deg,#66ad6e,#44814b);color:#fff;box-shadow:0 2px 10px rgba(68,129,75,.28)}
+.btn-primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn-outline{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+.btn-outline:hover{background:var(--surface-2);border-color:var(--primary-light);color:var(--primary)}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:rgba(217,65,65,.24)}
+.btn-danger:hover{filter:brightness(.96)}
+.btn-success{background:var(--success-soft);color:var(--success);border-color:rgba(31,138,82,.26)}
 .btn-ghost{background:transparent;color:var(--muted);padding:7px 10px}
 .btn-ghost:hover{background:var(--primary-soft);color:var(--primary)}
+.btn-icon{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s all}
+.btn-icon:hover{color:var(--primary);border-color:var(--primary-light);background:var(--primary-soft)}
+.btn-icon.active{color:var(--primary);border-color:var(--primary-light);background:var(--primary-soft)}
+.btn-icon svg{width:17px;height:17px}
 .btn-sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
 .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
 
 /* Inputs */
 .field{margin-bottom:14px}
-.field label{display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:5px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:5px}
 .field small{display:block;font-size:12px;color:var(--muted);margin-top:4px;line-height:1.4}
 input[type=text],input[type=password],input[type=number],input[type=url],select,textarea{
-  width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:11px;background:#fff;color:var(--text);outline:none;transition:.15s border-color
+  width:100%;padding:10px 13px;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface);color:var(--text);outline:none;transition:.15s border-color,.15s box-shadow
 }
-input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-shadow:0 0 0 3px rgba(112,172,118,.2)}
+input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-shadow:0 0 0 3px var(--primary-soft)}
 
 /* Auth & Setup Wizard */
-.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at top right,#d5ecd7 0%,#f4faf4 55%,#ffffff 100%)}
-.auth-card{width:100%;max-width:500px;background:#fff;border:1px solid var(--border);border-radius:22px;box-shadow:0 18px 45px rgba(90,150,96,.13);padding:32px}
-.brand-logo-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px;gap:6px}
-.brand-logo-img{height:58px;width:auto;max-width:220px;object-fit:contain}
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 80% 10%,var(--primary-soft) 0%,var(--bg) 52%)}
+.auth-card{width:100%;max-width:480px;background:var(--surface);border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow-lg);padding:32px;position:relative}
+.auth-theme{position:absolute;top:16px;right:16px}
+.brand-logo-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px;gap:8px}
 .brand-sub{font-size:12.5px;color:var(--muted)}
 
 .stepper{display:flex;gap:8px;margin-bottom:20px}
 .step-pill{flex:1;text-align:center;padding:8px 6px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;font-weight:700;color:var(--muted)}
 .step-pill.active{background:var(--primary-soft);border-color:var(--primary-light);color:var(--primary)}
-.step-pill.done{background:var(--success-soft);border-color:#8ed4aa;color:var(--success)}
+.step-pill.done{background:var(--success-soft);border-color:rgba(31,138,82,.35);color:var(--success)}
 
-.wifi-list{max-height:210px;overflow-y:auto;border:1.5px solid var(--border);border-radius:12px;margin-bottom:13px;background:var(--surface-2)}
+.wifi-list{max-height:210px;overflow-y:auto;border:1px solid var(--border-strong);border-radius:12px;margin-bottom:13px;background:var(--surface-2)}
 .wifi-item{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:.12s background}
 .wifi-item:last-child{border-bottom:none}
 .wifi-item:hover{background:var(--primary-soft)}
-.wifi-item.selected{background:#cde7cf;font-weight:700}
+.wifi-item.selected{background:var(--primary-soft);color:var(--primary);font-weight:700}
 .wifi-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .sig-bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
-.sig-bars span{width:3px;border-radius:2px;background:#cbd5e1}
+.sig-bars span{width:3px;border-radius:2px;background:var(--track)}
 .sig-bars span.on{background:var(--primary-light)}
 
-/* App Shell: Desktop Sidebar + Mobile Bottom Nav */
+/* App Shell: Desktop Sidebar + Mobile Bottom Nav (5 items) */
 .app-shell{display:flex;min-height:100vh}
-.sidebar{width:var(--sidebar-w);background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;z-index:30;padding:18px 14px}
-.sb-brand{display:flex;align-items:center;justify-content:center;padding:4px 6px 16px;border-bottom:1px solid var(--border);margin-bottom:14px}
-.sb-brand img{height:44px;width:auto;max-width:190px;object-fit:contain}
-.sb-nav{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
-.sb-item{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:12px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s all;border:none;background:transparent;width:100%;text-align:left}
-.sb-item svg{width:19px;height:19px;flex-shrink:0}
-.sb-item:hover{background:var(--surface-2);color:var(--primary)}
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;z-index:30;padding:18px 14px}
+.sb-brand{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 16px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.sb-nav{flex:1;display:flex;flex-direction:column;gap:3px;overflow-y:auto}
+.sb-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:11px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:.15s all;border:none;background:transparent;width:100%;text-align:left}
+.sb-item svg{width:18px;height:18px;flex-shrink:0}
+.sb-item:hover{background:var(--surface-2);color:var(--text)}
 .sb-item.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
 .sb-foot{border-top:1px solid var(--border);padding-top:14px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
-.sb-ip-box{background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;transition:.15s background}
-.sb-ip-box:hover{background:var(--primary-soft)}
+.sb-ip-box{background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:9px 11px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;transition:.15s all}
+.sb-ip-box:hover{border-color:var(--primary-light);background:var(--primary-soft)}
 
 .main-area{flex:1;margin-left:var(--sidebar-w);min-width:0;display:flex;flex-direction:column}
-.mobile-bar{display:none;background:#fff;border-bottom:1px solid var(--border);padding:10px 15px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:25}
-.mobile-bar img{height:30px;width:auto;object-fit:contain}
-.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);z-index:35;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(90,150,96,.1)}
-.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;padding:4px 2px;cursor:pointer;border-radius:10px}
+.mobile-bar{display:none;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 14px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:25}
+.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);z-index:35;padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(0,0,0,.07)}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:transparent;color:var(--muted);font-size:10.5px;font-weight:700;padding:5px 2px;cursor:pointer;border-radius:10px;transition:.15s all}
 .bn-item svg{width:20px;height:20px}
 .bn-item.active{color:var(--primary);background:var(--primary-soft)}
 
@@ -114,48 +167,69 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-sh
   .main-area{margin-left:0}
   .mobile-bar{display:flex}
   .bottom-nav{display:flex}
-  .container{padding:16px 14px 95px}
+  .container{padding:16px 14px 96px}
 }
 
 /* Hero Protection Card */
-.hero-card{background:linear-gradient(135deg,#e4f4e5 0%,#ffffff 62%);border:1.5px solid var(--border-strong);border-radius:20px;padding:22px 24px;box-shadow:var(--shadow);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-.hero-card.paused{background:linear-gradient(135deg,#fef4e0 0%,#ffffff 65%);border-color:#f3d28c}
-.hero-card.off{background:linear-gradient(135deg,#fdecec 0%,#ffffff 65%);border-color:#f5bdbd}
+.hero-card{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary-light);border-radius:18px;padding:20px 22px;box-shadow:var(--shadow);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;position:relative}
+.hero-card.paused{border-left-color:var(--warn)}
+.hero-card.off{border-left-color:var(--danger)}
 .hero-left{display:flex;align-items:center;gap:16px;min-width:240px;flex:1}
-.hero-shield{width:60px;height:60px;border-radius:16px;background:#fff;border:1.5px solid var(--border-strong);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 6px 18px rgba(90,150,96,.16);padding:8px}
-.hero-shield img{width:100%;height:100%;object-fit:contain}
-.hero-title{font-size:20px;font-weight:800;color:var(--text);letter-spacing:-.3px}
+.hero-shield{width:56px;height:56px;border-radius:15px;background:var(--primary-soft);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:9px;position:relative}
+.hero-card.paused .hero-shield{background:var(--warn-soft)}
+.hero-card.off .hero-shield{background:var(--danger-soft)}
+.hero-shield svg{width:100%;height:100%}
+.pulse-dot{width:9px;height:9px;border-radius:999px;background:var(--primary-light);display:inline-block;margin-right:8px;vertical-align:middle;animation:pulseRing 2.2s infinite}
+.hero-card.paused .pulse-dot{background:var(--warn);animation:none}
+.hero-card.off .pulse-dot{background:var(--danger);animation:none}
+.hero-title{font-size:19px;font-weight:800;color:var(--text);letter-spacing:-.025em;display:flex;align-items:center}
 .hero-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
-.hero-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hero-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+
+/* Custom Protection Popover Menu */
+.prot-wrap{position:relative}
+.prot-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border-radius:11px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;transition:.15s all}
+.prot-btn:hover{border-color:var(--primary-light)}
+.prot-btn .pdot{width:8px;height:8px;border-radius:999px;background:var(--primary-light)}
+.prot-btn.paused .pdot{background:var(--warn)}
+.prot-btn.off .pdot{background:var(--danger)}
+.prot-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:210px;background:var(--surface);border:1px solid var(--border-strong);border-radius:13px;padding:5px;box-shadow:var(--shadow-lg);z-index:40}
+.prot-opt{width:100%;display:flex;align-items:center;gap:9px;padding:9px 11px;border:none;background:transparent;color:var(--text);font-size:13px;font-weight:600;border-radius:8px;cursor:pointer;text-align:left;transition:.12s background}
+.prot-opt:hover{background:var(--surface-2)}
+.prot-opt.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.prot-opt .pdot{width:8px;height:8px;border-radius:999px;flex-shrink:0}
 
 /* Grids & Cards */
-.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:18px}
-.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
-.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:18px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:18px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:15px;margin-bottom:18px}
 @media(max-width:1080px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:1fr}}
 @media(max-width:680px){.grid-4,.grid-2{grid-template-columns:1fr}}
 
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
 .grid-4 .card,.grid-3 .card,.grid-2 .card{margin-bottom:0}
 .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
-.card-title{font-size:16px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px}
+.card-title{font-size:15.5px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;letter-spacing:-.015em}
 .card-sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45}
 
 .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
-.page-title{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.4px}
+.page-title{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.03em}
 .page-sub{font-size:13px;color:var(--muted);margin-top:2px}
 
 /* KPI */
-.kpi{position:relative;overflow:hidden;padding:18px}
-.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.kpi{position:relative;overflow:hidden;padding:18px;transition:.16s transform,.16s border-color}
+.kpi:hover{transform:translateY(-1px);border-color:var(--border-strong)}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .kpi-icon{width:34px;height:34px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}
 .kpi-icon.red{background:var(--danger-soft);color:var(--danger)}
 .kpi-icon.green{background:var(--success-soft);color:var(--success)}
 .kpi-icon.purple{background:var(--purple-soft);color:var(--purple)}
-.kpi-icon svg{width:18px;height:18px}
-.kpi-label{font-size:12px;font-weight:700;color:var(--muted)}
-.kpi-val{font-size:26px;font-weight:800;color:var(--text);line-height:1.15;margin-bottom:5px}
+.kpi-icon svg{width:17px;height:17px}
+.kpi-label{font-size:12px;font-weight:600;color:var(--muted)}
+.kpi-val{font-size:27px;font-weight:800;color:var(--text);line-height:1.12;margin-bottom:6px;letter-spacing:-.03em}
 .kpi-sub{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kpi-mini-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:9px}
+.kpi-mini-fill{height:100%;background:var(--danger);border-radius:999px;transition:.35s width}
 
 /* Badges */
 .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
@@ -164,45 +238,66 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-sh
 .b-red{background:var(--danger-soft);color:var(--danger)}
 .b-purple{background:var(--purple-soft);color:var(--purple)}
 .b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-muted{background:var(--track);color:var(--muted)}
 
 /* Subtabs & Segmented Selector */
 .subtabs{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:3px;flex-wrap:wrap}
-.subtab{padding:7px 13px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;border:none;background:transparent;transition:.15s all}
-.subtab:hover{color:var(--primary)}
-.subtab.active{background:var(--primary-light);color:#fff;box-shadow:0 2px 6px rgba(90,150,96,.25)}
+.subtab{padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;border:none;background:transparent;transition:.15s all}
+.subtab:hover{color:var(--text)}
+.subtab.active{background:var(--primary);color:#fff;box-shadow:0 2px 6px rgba(68,129,75,.25)}
 
 .seg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
 @media(max-width:600px){.seg-3{grid-template-columns:1fr}}
-.seg-opt{border:1.5px solid var(--border);border-radius:13px;padding:13px 14px;background:var(--surface-2);cursor:pointer;text-align:left;transition:.16s all}
-.seg-opt:hover{border-color:var(--primary-light);background:#fff}
-.seg-opt.active{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 3px rgba(112,172,118,.18)}
+.seg-opt{border:1px solid var(--border-strong);border-radius:13px;padding:13px 14px;background:var(--surface-2);cursor:pointer;text-align:left;transition:.16s all}
+.seg-opt:hover{border-color:var(--primary-light);background:var(--surface)}
+.seg-opt.active{border-color:var(--primary);background:var(--primary-soft);box-shadow:0 0 0 2px var(--primary-soft)}
 .seg-opt-t{font-size:14px;font-weight:800;color:var(--text)}
 .seg-opt-d{font-size:12px;color:var(--muted);margin-top:3px}
 
-/* Chart */
-.chart-box{width:100%;height:190px;display:flex;align-items:flex-end;gap:4px;padding:14px 4px 4px;border-bottom:1px solid var(--border)}
-.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:1px;position:relative}
-.bar-col:hover .bar-tip{opacity:1}
-.bar-seg{width:100%;max-width:26px;border-radius:4px 4px 0 0;transition:.3s height}
-.bar-allow{background:#70ac76}
-.bar-block{background:#e05252}
-.bar-tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;font-size:11px;padding:4px 8px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;z-index:10;margin-bottom:5px}
-.chart-axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:7px}
+/* Chart with Gridlines & Y-Axis */
+.chart-wrap{position:relative;padding-left:38px}
+.chart-grid{position:absolute;inset:14px 0 26px 0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+.cg-line{display:flex;align-items:center;gap:6px;width:100%}
+.cg-lbl{width:32px;text-align:right;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0}
+.cg-dash{flex:1;border-top:1px dashed var(--border-strong)}
+.chart-box{width:100%;height:190px;display:flex;align-items:flex-end;gap:4px;padding:14px 4px 0;border-bottom:1px solid var(--border-strong);position:relative;z-index:2}
+.bar-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;border-radius:6px 6px 0 0;transition:.14s background;padding:0 1px}
+.bar-col:hover{background:var(--primary-soft)}
+.bar-col:hover .bar-tip{opacity:1;transform:translateX(-50%) translateY(-2px)}
+.bar-stack{width:100%;max-width:22px;display:flex;flex-direction:column;overflow:hidden;border-radius:5px 5px 0 0}
+.bar-seg{width:100%;transition:.3s height}
+.bar-allow{background:var(--primary-light)}
+.bar-block{background:var(--danger)}
+.bar-tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%) translateY(2px);background:var(--tip-bg);color:var(--tip-fg);font-size:11px;font-weight:600;padding:5px 9px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;z-index:12;margin-bottom:6px;transition:.14s all;box-shadow:var(--shadow-lg)}
+.chart-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:8px;padding-left:38px}
+
+/* Health Donuts */
+.health-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:1080px){.health-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.health-grid{grid-template-columns:1fr}}
+.h-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:13px;background:var(--surface-2);border:1px solid var(--border)}
+.donut{width:48px;height:48px;flex-shrink:0;position:relative;display:flex;align-items:center;justify-content:center}
+.donut svg{width:48px;height:48px;transform:rotate(-90deg)}
+.donut circle{fill:none;stroke-width:5}
+.donut .d-bg{stroke:var(--track)}
+.donut .d-fg{stroke:var(--primary-light);stroke-linecap:round;transition:stroke-dashoffset .4s ease,stroke .3s}
+.donut-txt{position:absolute;font-size:10.5px;font-weight:800;color:var(--text)}
 
 /* Rank Bars */
 .rank-row{margin-bottom:12px}
-.rank-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;gap:8px}
+.rank-row:last-child{margin-bottom:0}
+.rank-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:5px;gap:8px}
 .rank-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rank-track{height:7px;background:var(--primary-soft);border-radius:999px;overflow:hidden}
-.rank-fill{height:100%;background:linear-gradient(90deg,#8bc591,#5a9660);border-radius:999px}
-.rank-fill.red{background:linear-gradient(90deg,#f07878,#d64545)}
+.rank-track{height:6px;background:var(--track);border-radius:999px;overflow:hidden}
+.rank-fill{height:100%;background:linear-gradient(90deg,#78bd80,#44814b);border-radius:999px;transition:.3s width}
+.rank-fill.red{background:linear-gradient(90deg,#f07878,#d94141)}
 
 /* Tables + Mobile Cards */
 .table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{text-align:left;padding:10px 12px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:12px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{text-align:left;padding:10px 12px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--border);white-space:nowrap}
 td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
-tr:hover td{background:#f7fcf7}
+tr:hover td{background:var(--surface-2)}
 .log-cards-mobile{display:none;flex-direction:column;gap:10px}
 .log-mcard{border:1px solid var(--border);border-radius:13px;padding:12px 14px;background:var(--surface-2)}
 .log-mtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
@@ -216,59 +311,62 @@ tr:hover td{background:#f7fcf7}
 /* Switch */
 .switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0}
-.slider{position:absolute;cursor:pointer;inset:0;background:#cbd5cc;transition:.2s;border-radius:999px}
-.slider:before{position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;background:#fff;transition:.2s;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22)}
-input:checked+.slider{background:var(--primary-light)}
+.slider{position:absolute;cursor:pointer;inset:0;background:var(--track);border:1px solid var(--border-strong);transition:.2s;border-radius:999px}
+.slider:before{position:absolute;content:"";height:18px;width:18px;left:2px;bottom:2px;background:#fff;transition:.2s;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+input:checked+.slider{background:var(--primary-light);border-color:var(--primary-light)}
 input:checked+.slider:before{transform:translateX(20px)}
 
-/* Cards Grid */
-.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.svc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface-2);transition:.15s all}
-.svc-card.blocked{border-color:#f3b5b5;background:#fff6f6}
-.svc-card.privacy{border-color:var(--border-strong);background:#eef8ef}
+/* Cards Grid with Brand Avatars */
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:11px}
+.svc-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);transition:.15s all}
+.svc-card:hover{border-color:var(--border-strong)}
+.svc-card.blocked{border-color:rgba(217,65,65,.35);background:var(--danger-soft)}
+.svc-card.privacy{border-color:rgba(94,163,102,.4);background:var(--primary-soft)}
+.svc-left{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-av{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;letter-spacing:-.02em;box-shadow:0 2px 6px rgba(0,0,0,.12)}
 
 .dev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-.dev-card{background:#fff;border:1.5px solid var(--border);border-radius:15px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.dev-card{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;transition:.15s border-color}
+.dev-card:hover{border-color:var(--border-strong)}
 .dev-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dev-ico{width:42px;height:42px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .dev-ico svg{width:22px;height:22px}
 
-/* Progress & Banners */
-.prog-track{width:100%;height:10px;background:var(--primary-soft);border-radius:999px;overflow:hidden;margin-top:8px}
-.prog-fill{height:100%;background:linear-gradient(90deg,#8bc591,#5a9660);transition:.3s width}
-.banner{padding:14px 16px;border-radius:13px;border:1px solid var(--border-strong);background:var(--primary-soft);color:#274c2b;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
-.banner.warn{background:var(--warn-soft);border-color:#f1d396;color:#7a4d0a}
-.banner.err{background:var(--danger-soft);border-color:#f5bdbd;color:#8c2323}
-.banner.ok{background:var(--success-soft);border-color:#a8dfc0;color:#1d5a3b}
+/* Empty State */
+.empty-state{text-align:center;padding:34px 20px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty-state svg{width:36px;height:36px;opacity:.45}
 
-.float-sync{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:45;background:#1f2933;color:#fff;padding:12px 18px;border-radius:14px;box-shadow:0 12px 32px rgba(31,41,51,.3);display:flex;align-items:center;gap:14px;max-width:92vw;flex-wrap:wrap}
-@media(max-width:900px){.float-sync{bottom:74px}}
+/* Banners & Details */
+.banner{padding:13px 15px;border-radius:12px;border:1px solid var(--border-strong);background:var(--primary-soft);color:var(--text);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+.banner.warn{background:var(--warn-soft);border-color:rgba(198,125,16,.3);color:var(--warn)}
+.banner.err{background:var(--danger-soft);border-color:rgba(217,65,65,.3);color:var(--danger)}
+.banner.ok{background:var(--success-soft);border-color:rgba(31,138,82,.3);color:var(--success)}
 
 details.adv{border:1px solid var(--border);border-radius:12px;padding:11px 14px;background:var(--surface-2);margin:12px 0}
 details.adv summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--primary);list-style:none;display:flex;align-items:center;justify-content:space-between}
 details.adv[open] summary{margin-bottom:12px}
 
 .guide-step{padding:15px 17px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);margin-bottom:12px}
-.guide-step h4{color:var(--primary);margin-bottom:6px;font-size:15px}
-.code-pill{display:inline-flex;align-items:center;gap:6px;background:#1f2933;color:#a5e0ab;padding:3px 10px;border-radius:7px;font-family:monospace;font-size:12.5px;font-weight:700}
+.guide-step h4{color:var(--primary);margin-bottom:6px;font-size:14.5px}
+.code-pill{display:inline-flex;align-items:center;gap:6px;background:var(--tip-bg);color:var(--primary-light);padding:3px 10px;border-radius:7px;font-family:monospace;font-size:12.5px;font-weight:700}
 
 /* Modals */
-.modal-bg{position:fixed;inset:0;background:rgba(31,41,51,.48);backdrop-filter:blur(3px);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px}
-.modal-box{width:100%;max-width:450px;background:#fff;border:1px solid var(--border);border-radius:20px;padding:24px;box-shadow:0 24px 50px rgba(74,128,79,.22);max-height:88vh;display:flex;flex-direction:column}
+.modal-bg{position:fixed;inset:0;background:rgba(10,16,12,.55);backdrop-filter:blur(4px);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal-box{width:100%;max-width:450px;background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;padding:24px;box-shadow:var(--shadow-lg);max-height:88vh;display:flex;flex-direction:column}
 .modal-box.wide{max-width:740px}
 .modal-title{font-size:18px;font-weight:800;margin-bottom:5px}
 .modal-sub{font-size:13px;color:var(--muted);margin-bottom:14px}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 .icon-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.ipick{border:1.5px solid var(--border);border-radius:11px;padding:10px 6px;background:var(--surface-2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.ipick{border:1px solid var(--border-strong);border-radius:11px;padding:10px 6px;background:var(--surface-2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--muted)}
 .ipick svg{width:20px;height:20px}
 .ipick.active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
 
 .cat-list{overflow-y:auto;flex:1;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
-.cat-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border);background:#fff}
+.cat-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border);background:var(--surface)}
 .cat-item:last-child{border-bottom:none}
 
-#toast{position:fixed;top:18px;right:20px;z-index:99;background:#1f2933;color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;transform:translateY(-10px);transition:.25s all;pointer-events:none;max-width:360px}
+#toast{position:fixed;top:18px;right:20px;z-index:99;background:var(--tip-bg);color:var(--tip-fg);padding:11px 17px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(-10px);transition:.22s all;pointer-events:none;max-width:360px}
 #toast.show{opacity:1;transform:translateY(0)}
 </style>
 </head>
@@ -277,8 +375,9 @@ details.adv[open] summary{margin-bottom:12px}
 <!-- ==================== SETUP WIZARD VIEW ==================== -->
 <div id="view-setup" class="auth-wrap hidden">
   <div class="auth-card">
+    <button class="btn-icon auth-theme" onclick="toggleTheme()" title="Alternar tema" aria-label="Alternar tema"><span class="theme-ico"></span></button>
     <div class="brand-logo-wrap">
-      <img src="/logo-full.png" alt="DáUmBlock" class="brand-logo-img">
+      <div class="brand-lock lg"><span class="logo-mark-slot"></span><span class="brand-word"><span class="bw-top">DáUm</span><span class="bw-bot">Block</span></span></div>
       <div class="brand-sub">Configuração Inicial &bull; Bloqueio de Anúncios &amp; Privacidade</div>
     </div>
 
@@ -347,8 +446,9 @@ details.adv[open] summary{margin-bottom:12px}
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="view-login" class="auth-wrap hidden">
   <div class="auth-card" style="max-width:400px">
+    <button class="btn-icon auth-theme" onclick="toggleTheme()" title="Alternar tema" aria-label="Alternar tema"><span class="theme-ico"></span></button>
     <div class="brand-logo-wrap">
-      <img src="/logo-full.png" alt="DáUmBlock" class="brand-logo-img">
+      <div class="brand-lock lg"><span class="logo-mark-slot"></span><span class="brand-word"><span class="bw-top">DáUm</span><span class="bw-bot">Block</span></span></div>
       <div class="brand-sub">DNS Privado (DoH) &amp; Proteção Residencial</div>
     </div>
     <div class="field"><label>Usuário</label><input id="lg-user" type="text" autocomplete="username"></div>
@@ -363,18 +463,19 @@ details.adv[open] summary{margin-bottom:12px}
   <!-- Desktop Sidebar -->
   <aside class="sidebar">
     <div class="sb-brand">
-      <img src="/logo-full.png" alt="DáUmBlock">
+      <div class="brand-lock"><span class="logo-mark-slot"></span><span class="brand-word"><span class="bw-top">DáUm</span><span class="bw-bot">Block</span></span></div>
+      <button class="btn-icon" onclick="toggleTheme()" title="Alternar tema Claro/Escuro" aria-label="Alternar tema"><span class="theme-ico"></span></button>
     </div>
     <nav class="sb-nav" id="sb-nav"></nav>
     <div class="sb-foot">
       <div class="sb-ip-box" onclick="copyDnsIp()" title="Clique para copiar o IP DNS">
         <div>
-          <div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase">Servidor DNS (Porta 53)</div>
-          <div class="mono" style="font-weight:800;color:var(--primary)" id="sb-ip">...</div>
+          <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Servidor DNS (53)</div>
+          <div class="mono tnum" style="font-weight:800;color:var(--primary)" id="sb-ip">...</div>
         </div>
         <span class="badge b-green">Copiar</span>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px">
         <span id="sb-doh-badge" class="badge b-ok">DoH Privado</span>
         <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
       </div>
@@ -384,55 +485,65 @@ details.adv[open] summary{margin-bottom:12px}
   <!-- Main Column -->
   <div class="main-area">
     <div class="mobile-bar">
-      <img src="/logo-full.png" alt="DáUmBlock">
-      <div style="display:flex;align-items:center;gap:7px">
-        <span class="badge b-green mono" onclick="copyDnsIp()" id="mb-ip">...</span>
-        <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
+      <div class="brand-lock sm"><span class="logo-mark-slot"></span><span class="brand-word"><span class="bw-top">DáUm</span><span class="bw-bot">Block</span></span></div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="badge b-green mono tnum" onclick="copyDnsIp()" id="mb-ip">...</span>
+        <button class="btn-icon" onclick="toggleTheme()" title="Tema" aria-label="Alternar tema"><span class="theme-ico"></span></button>
+        <button class="btn-icon" id="mb-cfg-btn" data-tab="settings" onclick="switchTab('settings')" title="Configurações" aria-label="Configurações"></button>
+        <button class="btn btn-ghost btn-sm" style="padding:6px 8px" onclick="logout()">Sair</button>
       </div>
     </div>
 
     <main class="container">
       <!-- ==================== TAB: INÍCIO ==================== -->
-      <section id="tab-dashboard">
+      <section id="tab-dashboard" class="tab-anim">
         <div id="hero-card" class="hero-card">
           <div class="hero-left">
-            <div class="hero-shield"><img src="/logo-icon.png" alt="DáUmBlock"></div>
+            <div class="hero-shield"><span class="logo-mark-slot"></span></div>
             <div>
-              <div class="hero-title" id="hero-title">Sua casa está protegida</div>
+              <div class="hero-title"><span class="pulse-dot"></span><span id="hero-title">Sua casa está protegida</span></div>
               <div class="hero-sub" id="hero-sub">Carregando resumo da sua rede...</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" id="hero-pills"></div>
             </div>
           </div>
           <div class="hero-actions">
             <button class="btn btn-outline btn-sm" onclick="copyDnsIp()">Copiar IP DNS</button>
-            <select id="prot-select" style="width:auto;padding:7px 11px;font-size:13px;font-weight:700" onchange="changeProtectionMode(this.value)">
-              <option value="on">Proteção Ativa</option>
-              <option value="pause5">Pausar filtro (5 min)</option>
-              <option value="pause30">Pausar filtro (30 min)</option>
-              <option value="off">Filtro Desativado</option>
-            </select>
+            <div class="prot-wrap">
+              <button type="button" id="prot-btn" class="prot-btn" onclick="toggleProtMenu(event)">
+                <span class="pdot"></span>
+                <span id="prot-btn-lbl">Proteção Ativa</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div id="prot-menu" class="prot-menu hidden">
+                <button type="button" class="prot-opt" data-mode="on" onclick="changeProtectionMode('on')"><span class="pdot" style="background:var(--primary-light)"></span>Proteção Ativa</button>
+                <button type="button" class="prot-opt" data-mode="pause5" onclick="changeProtectionMode('pause5')"><span class="pdot" style="background:var(--warn)"></span>Pausar filtro (5 min)</button>
+                <button type="button" class="prot-opt" data-mode="pause30" onclick="changeProtectionMode('pause30')"><span class="pdot" style="background:var(--warn)"></span>Pausar filtro (30 min)</button>
+                <button type="button" class="prot-opt" data-mode="off" onclick="changeProtectionMode('off')"><span class="pdot" style="background:var(--danger)"></span>Desativar filtro</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="grid-4">
           <div class="card kpi">
             <div class="kpi-top"><span class="kpi-label">Consultas DNS</span><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span></div>
-            <div class="kpi-val" id="k-total">0</div>
+            <div class="kpi-val tnum" id="k-total"><span class="sk"></span></div>
             <div class="kpi-sub" id="k-ret">Retenção: 30 dias</div>
           </div>
           <div class="card kpi">
             <div class="kpi-top"><span class="kpi-label">Anúncios Bloqueados</span><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span></div>
-            <div class="kpi-val" id="k-blocked">0</div>
-            <div class="kpi-sub"><span class="badge b-red" id="k-pct">0%</span> de bloqueio</div>
+            <div class="kpi-val tnum" id="k-blocked"><span class="sk"></span></div>
+            <div class="kpi-sub"><span class="badge b-red tnum" id="k-pct">0%</span> de bloqueio</div>
+            <div class="kpi-mini-bar"><div class="kpi-mini-fill" id="k-pct-bar" style="width:0%"></div></div>
           </div>
           <div class="card kpi">
             <div class="kpi-top"><span class="kpi-label">Velocidade Média</span><span class="kpi-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span></div>
-            <div class="kpi-val" id="k-lat">0 ms</div>
-            <div class="kpi-sub"><span class="badge b-ok" id="k-cache">0%</span> via cache RAM</div>
+            <div class="kpi-val tnum" id="k-lat"><span class="sk"></span></div>
+            <div class="kpi-sub"><span class="badge b-ok tnum" id="k-cache">0%</span> via cache RAM</div>
           </div>
           <div class="card kpi">
             <div class="kpi-top"><span class="kpi-label">Domínios em Hash</span><span class="kpi-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span></div>
-            <div class="kpi-val" id="k-hashes">0</div>
+            <div class="kpi-val tnum" id="k-hashes"><span class="sk"></span></div>
             <div class="kpi-sub" id="k-ratio">Compactado na Flash</div>
           </div>
         </div>
@@ -441,7 +552,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title">Atividade DNS da Casa</div>
-              <div class="card-sub">Verde: Permitidas &bull; Vermelho: Anúncios, rastreadores e bloqueios</div>
+              <div class="card-sub"><span style="color:var(--primary-light);font-weight:700">&#9679;</span> Permitidas &nbsp;&bull;&nbsp; <span style="color:var(--danger);font-weight:700">&#9679;</span> Anúncios, rastreadores e bloqueios</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <div class="subtabs">
@@ -451,7 +562,14 @@ details.adv[open] summary{margin-bottom:12px}
               <button class="btn btn-outline btn-sm" onclick="loadDashboard()">Atualizar</button>
             </div>
           </div>
-          <div id="chart-main" class="chart-box"></div>
+          <div class="chart-wrap">
+            <div class="chart-grid">
+              <div class="cg-line"><span class="cg-lbl" id="cg-max">-</span><span class="cg-dash"></span></div>
+              <div class="cg-line"><span class="cg-lbl" id="cg-mid">-</span><span class="cg-dash"></span></div>
+              <div class="cg-line"><span class="cg-lbl">0</span><span class="cg-dash" style="border-color:transparent"></span></div>
+            </div>
+            <div id="chart-main" class="chart-box"></div>
+          </div>
           <div id="chart-axis" class="chart-axis"><span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>Agora</span></div>
         </div>
 
@@ -470,37 +588,53 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title" id="sys-chip-title">Saúde do ESP32 (Operação 24/7)</div>
-              <div class="card-sub">Monitoramento de memória RAM, espaço em Flash LittleFS, sinal Wi-Fi e consultas criptografadas</div>
+              <div class="card-sub">Monitoramento de memória RAM, Flash LittleFS, sinal Wi-Fi e consultas criptografadas</div>
             </div>
-            <span class="badge b-green" id="sys-uptime">Ligado há 0m</span>
+            <span class="badge b-green tnum" id="sys-uptime">Ligado há 0m</span>
           </div>
-          <div class="grid-4" style="margin-bottom:0">
-            <div>
-              <div class="card-sub">RAM Livre</div>
-              <div style="font-size:16px;font-weight:800;margin-top:3px" id="sys-ram">-</div>
-              <div class="rank-track" style="margin-top:6px"><div id="bar-ram" class="rank-fill" style="width:40%"></div></div>
+          <div class="health-grid">
+            <div class="h-item">
+              <div class="donut">
+                <svg viewBox="0 0 48 48"><circle class="d-bg" cx="24" cy="24" r="19"/><circle id="ring-ram" class="d-fg" cx="24" cy="24" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"/></svg>
+                <span class="donut-txt tnum" id="pct-ram">0%</span>
+              </div>
+              <div style="min-width:0">
+                <div class="card-sub">Uso de RAM</div>
+                <div class="tnum" style="font-size:14px;font-weight:800;margin-top:2px" id="sys-ram">-</div>
+              </div>
             </div>
-            <div>
-              <div class="card-sub">Espaço na Flash (Hashes)</div>
-              <div style="font-size:16px;font-weight:800;margin-top:3px" id="sys-flash">-</div>
-              <div class="rank-track" style="margin-top:6px"><div id="bar-flash" class="rank-fill" style="width:10%"></div></div>
+            <div class="h-item">
+              <div class="donut">
+                <svg viewBox="0 0 48 48"><circle class="d-bg" cx="24" cy="24" r="19"/><circle id="ring-flash" class="d-fg" cx="24" cy="24" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4"/></svg>
+                <span class="donut-txt tnum" id="pct-flash">0%</span>
+              </div>
+              <div style="min-width:0">
+                <div class="card-sub">Flash (Hashes)</div>
+                <div class="tnum" style="font-size:14px;font-weight:800;margin-top:2px" id="sys-flash">-</div>
+              </div>
             </div>
-            <div>
-              <div class="card-sub">Conexão Wi-Fi</div>
-              <div style="font-size:16px;font-weight:800;margin-top:3px" id="sys-wifi">-</div>
-              <div class="card-sub" style="margin-top:4px" id="sys-mdns">daumblock.local</div>
+            <div class="h-item">
+              <div class="dev-ico" style="width:42px;height:42px"><span id="sys-wifi-bars" class="sig-bars"></span></div>
+              <div style="min-width:0">
+                <div class="card-sub">Conexão Wi-Fi</div>
+                <div style="font-size:13.5px;font-weight:800;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="sys-wifi">-</div>
+                <div class="card-sub mono" style="font-size:11px;margin-top:1px" id="sys-mdns">daumblock.local</div>
+              </div>
             </div>
-            <div>
-              <div class="card-sub">Privacidade DoH &amp; Cache</div>
-              <div style="font-size:16px;font-weight:800;margin-top:3px" id="sys-doh">-</div>
-              <div class="card-sub" style="margin-top:4px" id="sys-cache-sub">-</div>
+            <div class="h-item">
+              <div class="dev-ico" style="width:42px;height:42px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+              <div style="min-width:0">
+                <div class="card-sub">Privacidade DoH</div>
+                <div class="tnum" style="font-size:13.5px;font-weight:800;margin-top:2px" id="sys-doh">-</div>
+                <div class="card-sub tnum" style="font-size:11px;margin-top:1px" id="sys-cache-sub">-</div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ==================== TAB: CONTROLE PARENTAL ==================== -->
-      <section id="tab-parental" class="hidden">
+      <section id="tab-parental" class="hidden tab-anim">
         <div class="page-head">
           <div>
             <div class="page-title">Controle Parental</div>
@@ -587,7 +721,7 @@ details.adv[open] summary{margin-bottom:12px}
       </section>
 
       <!-- ==================== TAB: PRIVACIDADE & LISTAS ==================== -->
-      <section id="tab-privacy" class="hidden">
+      <section id="tab-privacy" class="hidden tab-anim">
         <div class="page-head">
           <div>
             <div class="page-title">Privacidade, Listas &amp; Filtros</div>
@@ -608,9 +742,9 @@ details.adv[open] summary{margin-bottom:12px}
             </select>
           </div>
           <div class="grid-3" style="margin-bottom:0">
-            <div class="guide-step" style="margin:0"><div class="card-sub">Hashes Únicos Ativos</div><div style="font-size:22px;font-weight:800;color:var(--primary)" id="hl-total">0</div></div>
-            <div class="guide-step" style="margin:0"><div class="card-sub">Tamanho Compactado vs Original</div><div style="font-size:16px;font-weight:800;color:var(--success)" id="hl-size">0 KB</div></div>
-            <div class="guide-step" style="margin:0"><div class="card-sub">Espaço Livre na Flash</div><div style="font-size:16px;font-weight:800" id="hl-flash">-</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Hashes Únicos Ativos</div><div class="tnum" style="font-size:22px;font-weight:800;color:var(--primary)" id="hl-total">0</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Tamanho Compactado vs Original</div><div class="tnum" style="font-size:15.5px;font-weight:800;color:var(--success)" id="hl-size">0 KB</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Espaço Livre na Flash</div><div class="tnum" style="font-size:15.5px;font-weight:800" id="hl-flash">-</div></div>
           </div>
         </div>
 
@@ -652,7 +786,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card">
             <div class="card-head">
               <div><div class="card-title">Sites Bloqueados Manualmente</div><div class="card-sub">Bloqueia o site e todos os seus subdomínios</div></div>
-              <span class="badge b-red" id="deny-count">0</span>
+              <span class="badge b-red tnum" id="deny-count">0</span>
             </div>
             <div style="display:flex;gap:8px;margin-bottom:12px">
               <input id="add-deny-input" type="text" placeholder="Ex: siteindesejado.com" onkeydown="if(event.key==='Enter')addCustomRule('deny')">
@@ -663,7 +797,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card">
             <div class="card-head">
               <div><div class="card-title">Lista de Permissão (Whitelist)</div><div class="card-sub">Sempre libera o site, acima de qualquer lista ou filtro</div></div>
-              <span class="badge b-ok" id="allow-count">0</span>
+              <span class="badge b-ok tnum" id="allow-count">0</span>
             </div>
             <div style="display:flex;gap:8px;margin-bottom:12px">
               <input id="add-allow-input" type="text" placeholder="Ex: siteconfiavel.com" onkeydown="if(event.key==='Enter')addCustomRule('allow')">
@@ -675,7 +809,7 @@ details.adv[open] summary{margin-bottom:12px}
       </section>
 
       <!-- ==================== TAB: REGISTROS ==================== -->
-      <section id="tab-querylog" class="hidden">
+      <section id="tab-querylog" class="hidden tab-anim">
         <div class="page-head">
           <div>
             <div class="page-title">Registros de Consultas &amp; Bloqueados</div>
@@ -688,7 +822,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div class="subtabs">
               <button id="st-all" class="subtab active" onclick="setLogView('all')">Todas Consultas</button>
-              <button id="st-blk" class="subtab" onclick="setLogView('blocked')">Todos os Bloqueados (<span id="blk-cnt-badge">0</span>)</button>
+              <button id="st-blk" class="subtab" onclick="setLogView('blocked')">Todos os Bloqueados (<span id="blk-cnt-badge" class="tnum">0</span>)</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <select id="ql-reason" style="width:auto;padding:7px 10px" onchange="renderQueryLog()">
@@ -716,7 +850,7 @@ details.adv[open] summary{margin-bottom:12px}
       </section>
 
       <!-- ==================== TAB: DISPOSITIVOS ==================== -->
-      <section id="tab-devices" class="hidden">
+      <section id="tab-devices" class="hidden tab-anim">
         <div class="page-head">
           <div>
             <div class="page-title">Dispositivos da Casa</div>
@@ -728,7 +862,7 @@ details.adv[open] summary{margin-bottom:12px}
       </section>
 
       <!-- ==================== TAB: CONFIGURAÇÕES ==================== -->
-      <section id="tab-settings" class="hidden">
+      <section id="tab-settings" class="hidden tab-anim">
         <div class="page-head">
           <div>
             <div class="page-title">Configurações</div>
@@ -938,7 +1072,7 @@ details.adv[open] summary{margin-bottom:12px}
     </main>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
+  <!-- Mobile Bottom Navigation (5 items — Settings in top bar) -->
   <nav class="bottom-nav" id="bn-nav"></nav>
 </div>
 
@@ -1001,6 +1135,11 @@ details.adv[open] summary{margin-bottom:12px}
 <div id="toast"></div>
 
 <script>
+const LOGO_MARK_SVG = '<svg viewBox="0 0 120 120" fill="none"><path d="M12 52L56 14L94 46" stroke="var(--primary-light)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 24V40" stroke="var(--primary-light)" stroke-width="11" stroke-linecap="round"/><path d="M24 44V90C24 96.6 29.4 102 36 102H54" stroke="var(--primary-light)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 32C67.5 39.2 57 43 45 44.5V67C45 87.5 59.5 103.5 77 110C94.5 103.5 109 87.5 109 67V44.5C97 43 86.5 39.2 77 32Z" fill="var(--surface)" stroke="var(--primary-light)" stroke-width="9.5" stroke-linejoin="round"/><path d="M64 69.5L73.5 79L91.5 60.5" stroke="var(--primary-light)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
 const ICONS = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
   parental:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16c.8-1.8 2.1-2.5 3.5-2.5s2.7.7 3.5 2.5"/></svg>',
@@ -1029,33 +1168,43 @@ const NAV_ITEMS = [
 ];
 
 const NATIVE_TRACKERS = [
-  {bit:0, name:'Xiaomi (MIUI / HyperOS)', desc:'Telemetria e anúncios nativos da Xiaomi (HaGeZi)'},
-  {bit:1, name:'Samsung (Galaxy & TV)', desc:'Métricas, ACR e Samsung Ads (HaGeZi)'},
-  {bit:2, name:'Apple (iOS / macOS)', desc:'Métricas e rastreamento nativo Apple (HaGeZi)'},
-  {bit:3, name:'Windows & Office', desc:'Diagnóstico e telemetria Microsoft (HaGeZi)'},
-  {bit:4, name:'Smart TVs (LG / Roku)', desc:'Anúncios de tela inicial e ACR de TVs (HaGeZi)'},
-  {bit:5, name:'Android / Google', desc:'Coleta de logs, Firebase e adservice'},
-  {bit:6, name:'Huawei / Oppo / Vivo', desc:'Telemetria nativa de aparelhos Huawei/Oppo/Vivo'}
+  {bit:0, code:'MI', bg:'#ff6900', name:'Xiaomi (MIUI / HyperOS)', desc:'Telemetria e anúncios nativos da Xiaomi (HaGeZi)'},
+  {bit:1, code:'SM', bg:'#1428a0', name:'Samsung (Galaxy & TV)', desc:'Métricas, ACR e Samsung Ads (HaGeZi)'},
+  {bit:2, code:'AP', bg:'#374151', name:'Apple (iOS / macOS)', desc:'Métricas e rastreamento nativo Apple (HaGeZi)'},
+  {bit:3, code:'WN', bg:'#0078d4', name:'Windows & Office', desc:'Diagnóstico e telemetria Microsoft (HaGeZi)'},
+  {bit:4, code:'TV', bg:'#a50034', name:'Smart TVs (LG / Roku)', desc:'Anúncios de tela inicial e ACR de TVs (HaGeZi)'},
+  {bit:5, code:'GG', bg:'#34a853', name:'Android / Google', desc:'Coleta de logs, Firebase e adservice'},
+  {bit:6, code:'HW', bg:'#cf0a2c', name:'Huawei / Oppo / Vivo', desc:'Telemetria nativa de aparelhos Huawei/Oppo/Vivo'}
 ];
 
 const CATEGORIES = [
-  {bit:0, name:'Pornografia', desc:'Bloqueia conteúdo adulto, sites de acompanhantes, pornhub.com e lista completa HaGeZi NSFW.'},
-  {bit:1, name:'Jogos de Azar', desc:'Bloqueia sites e apps de apostas e cassinos (Bet365, Betano, Blaze, .bet.br) + lista HaGeZi.'},
-  {bit:2, name:'Namoro', desc:'Bloqueia todos os sites e apps de namoro (Tinder, Bumble, Badoo, Happn, Grindr, etc.).'},
-  {bit:3, name:'Redes Sociais', desc:'Bloqueia as principais redes sociais (Facebook, Instagram, TikTok, X, Reddit, Kwai).'}
+  {bit:0, code:'18+', bg:'#c92a2a', name:'Pornografia', desc:'Bloqueia conteúdo adulto, sites de acompanhantes, pornhub.com e lista completa HaGeZi NSFW.'},
+  {bit:1, code:'BET', bg:'#d97706', name:'Jogos de Azar', desc:'Bloqueia sites e apps de apostas e cassinos (Bet365, Betano, Blaze, .bet.br) + lista HaGeZi.'},
+  {bit:2, code:'DT', bg:'#db2777', name:'Namoro', desc:'Bloqueia todos os sites e apps de namoro (Tinder, Bumble, Badoo, Happn, Grindr, etc.).'},
+  {bit:3, code:'SC', bg:'#4f46e5', name:'Redes Sociais', desc:'Bloqueia as principais redes sociais (Facebook, Instagram, TikTok, X, Reddit, Kwai).'}
 ];
 
 const APPS_GAMES = [
-  {bit:0, name:'TikTok', cat:'social', tag:'Rede'}, {bit:1, name:'Facebook', cat:'social', tag:'Rede'},
-  {bit:2, name:'Instagram', cat:'social', tag:'Rede'}, {bit:3, name:'Twitter / X', cat:'social', tag:'Rede'},
-  {bit:4, name:'YouTube', cat:'social', tag:'Vídeo'}, {bit:5, name:'WhatsApp', cat:'social', tag:'App'},
-  {bit:6, name:'Discord', cat:'social', tag:'App'}, {bit:7, name:'Twitch', cat:'social', tag:'Vídeo'},
-  {bit:8, name:'Netflix', cat:'social', tag:'Vídeo'}, {bit:9, name:'Reddit', cat:'social', tag:'Site'},
-  {bit:10, name:'Snapchat', cat:'social', tag:'App'}, {bit:11, name:'Telegram', cat:'social', tag:'App'},
-  {bit:12, name:'Roblox', cat:'game', tag:'Jogo'}, {bit:13, name:'Fortnite (Epic)', cat:'game', tag:'Jogo'},
-  {bit:14, name:'Minecraft', cat:'game', tag:'Jogo'}, {bit:15, name:'Free Fire', cat:'game', tag:'Jogo'},
-  {bit:16, name:'League of Legends', cat:'game', tag:'Jogo'}, {bit:17, name:'Steam', cat:'game', tag:'Jogo'},
-  {bit:18, name:'PlayStation Network', cat:'game', tag:'Jogo'}, {bit:19, name:'Xbox Live', cat:'game', tag:'Jogo'}
+  {bit:0, code:'TK', bg:'#111827', name:'TikTok', cat:'social', tag:'Rede'},
+  {bit:1, code:'FB', bg:'#1877f2', name:'Facebook', cat:'social', tag:'Rede'},
+  {bit:2, code:'IG', bg:'#e1306c', name:'Instagram', cat:'social', tag:'Rede'},
+  {bit:3, code:'X',  bg:'#1f2937', name:'Twitter / X', cat:'social', tag:'Rede'},
+  {bit:4, code:'YT', bg:'#ff0000', name:'YouTube', cat:'social', tag:'Vídeo'},
+  {bit:5, code:'WA', bg:'#25d366', name:'WhatsApp', cat:'social', tag:'App'},
+  {bit:6, code:'DC', bg:'#5865f2', name:'Discord', cat:'social', tag:'App'},
+  {bit:7, code:'TW', bg:'#9146ff', name:'Twitch', cat:'social', tag:'Vídeo'},
+  {bit:8, code:'NF', bg:'#e50914', name:'Netflix', cat:'social', tag:'Vídeo'},
+  {bit:9, code:'RD', bg:'#ff4500', name:'Reddit', cat:'social', tag:'Site'},
+  {bit:10, code:'SC', bg:'#d9a300', name:'Snapchat', cat:'social', tag:'App'},
+  {bit:11, code:'TG', bg:'#229ed9', name:'Telegram', cat:'social', tag:'App'},
+  {bit:12, code:'RB', bg:'#374151', name:'Roblox', cat:'game', tag:'Jogo'},
+  {bit:13, code:'FN', bg:'#2563eb', name:'Fortnite (Epic)', cat:'game', tag:'Jogo'},
+  {bit:14, code:'MC', bg:'#4d7c0f', name:'Minecraft', cat:'game', tag:'Jogo'},
+  {bit:15, code:'FF', bg:'#ea580c', name:'Free Fire', cat:'game', tag:'Jogo'},
+  {bit:16, code:'LoL', bg:'#0369a1', name:'League of Legends', cat:'game', tag:'Jogo'},
+  {bit:17, code:'ST', bg:'#1b2838', name:'Steam', cat:'game', tag:'Jogo'},
+  {bit:18, code:'PS', bg:'#003791', name:'PlayStation Network', cat:'game', tag:'Jogo'},
+  {bit:19, code:'XB', bg:'#107c10', name:'Xbox Live', cat:'game', tag:'Jogo'}
 ];
 
 const FALLBACK_CATALOG = [
@@ -1085,12 +1234,17 @@ let gState = {
 function $(id){ return document.getElementById(id); }
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.classList.add('show');
-  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),3400);
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),3200);
 }
 function esc(s){
   return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtNum(n){ return Number(n||0).toLocaleString('pt-BR'); }
+function fmtShort(n){
+  if(n>=1000000) return (n/1000000).toFixed(1)+'M';
+  if(n>=1000) return (n/1000).toFixed(n>=10000?0:1)+'k';
+  return String(n);
+}
 function fmtBytes(b){
   if(b<1024) return b+' B';
   if(b<1048576) return (b/1024).toFixed(1)+' KB';
@@ -1104,8 +1258,28 @@ function fmtUptime(s){
 }
 function toggleStaticFields(chkId, boxId){ $(boxId).classList.toggle('hidden', !$(chkId).checked); }
 function toggleUpstreamModeUi(){ $('doh-box').classList.toggle('hidden', $('set-upmode').value !== '0'); }
-function showFloatSync(){}
-function dismissFloatSync(){}
+
+function updateThemeIcons(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.querySelectorAll('.theme-ico').forEach(el=>el.innerHTML = dark ? SUN_SVG : MOON_SVG);
+}
+function toggleTheme(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  if(dark){
+    document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('daumblock_theme','light'); }catch(e){}
+  } else {
+    document.documentElement.setAttribute('data-theme','dark');
+    try{ localStorage.setItem('daumblock_theme','dark'); }catch(e){}
+  }
+  updateThemeIcons();
+}
+
+function toggleProtMenu(ev){
+  if(ev) ev.stopPropagation();
+  $('prot-menu').classList.toggle('hidden');
+}
+document.addEventListener('click', ()=>{ const m=$('prot-menu'); if(m) m.classList.add('hidden'); });
 
 function copyDnsIp(){
   const ip = gState.ip || '192.168.1.53';
@@ -1119,7 +1293,6 @@ function fallbackCopy(txt){
   toast('IP DNS copiado: '+txt);
 }
 
-// Always include CSRF custom header on all API requests
 async function api(url, opts={}){
   const headers = Object.assign({'X-Requested-With':'DaUmBlock'}, opts.headers || {});
   const res = await fetch(url, Object.assign({}, opts, {headers}));
@@ -1132,8 +1305,12 @@ async function api(url, opts={}){
 
 // ==================== INIT NAV & SELECTS ====================
 function initChrome(){
+  document.querySelectorAll('.logo-mark-slot').forEach(el=>el.innerHTML = LOGO_MARK_SVG);
   $('sb-nav').innerHTML = NAV_ITEMS.map(n=>`<button class="sb-item" data-tab="${n.id}" onclick="switchTab('${n.id}')">${n.icon}<span>${n.label}</span></button>`).join('');
-  $('bn-nav').innerHTML = NAV_ITEMS.map(n=>`<button class="bn-item" data-tab="${n.id}" onclick="switchTab('${n.id}')">${n.icon}<span>${n.short}</span></button>`).join('');
+  // 5 comfortable items on mobile bottom nav (settings lives in topbar gear button)
+  $('bn-nav').innerHTML = NAV_ITEMS.filter(n=>n.id!=='settings').map(n=>`<button class="bn-item" data-tab="${n.id}" onclick="switchTab('${n.id}')">${n.icon}<span>${n.short}</span></button>`).join('');
+  $('mb-cfg-btn').innerHTML = ICONS.settings;
+  updateThemeIcons();
   let hOpts = '';
   for(let h=0;h<24;h++) hOpts += `<option value="${h}">${String(h).padStart(2,'0')}:00</option>`;
   $('par-bed-start').innerHTML = hOpts;
@@ -1264,7 +1441,8 @@ function switchTab(tab){
   gState.currentTab = tab;
   document.querySelectorAll('[data-tab]').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
   ['dashboard','parental','privacy','querylog','devices','settings'].forEach(id=>{
-    $('tab-'+id).classList.toggle('hidden', id!==tab);
+    const sec = $('tab-'+id);
+    sec.classList.toggle('hidden', id!==tab);
   });
   if(tab==='dashboard' || tab==='devices') loadDashboard();
   if(tab==='parental') loadRules();
@@ -1283,6 +1461,17 @@ function setCfgSub(sub){
   if(sub==='guide') updateGuideIps();
 }
 
+function setDonut(ringId, pctId, pct){
+  const p = Math.max(0, Math.min(100, pct));
+  const c = 119.4;
+  const el = $(ringId);
+  if(el){
+    el.style.strokeDashoffset = (c - (c * p / 100)).toFixed(1);
+    el.style.stroke = p >= 85 ? 'var(--danger)' : (p >= 70 ? 'var(--warn)' : 'var(--primary-light)');
+  }
+  if($(pctId)) $(pctId).textContent = p + '%';
+}
+
 // ==================== DASHBOARD & DEVICES ====================
 async function loadDashboard(){
   try{
@@ -1291,7 +1480,15 @@ async function loadDashboard(){
     gState.ip = d.ip; gState.hostname = d.hostname;
     $('sb-ip').textContent = d.ip;
     $('mb-ip').textContent = d.ip;
-    $('prot-select').value = d.protectionMode || 'on';
+
+    const mode = d.protectionMode || 'on';
+    const pb = $('prot-btn');
+    pb.classList.remove('paused','off');
+    const modeLabels = {on:'Proteção Ativa', pause5:'Pausado (5m)', pause30:'Pausado (30m)', off:'Desativado'};
+    $('prot-btn-lbl').textContent = modeLabels[mode] || 'Proteção Ativa';
+    if(mode==='off') pb.classList.add('off');
+    else if(mode!=='on') pb.classList.add('paused');
+    document.querySelectorAll('.prot-opt').forEach(o=>o.classList.toggle('active', o.dataset.mode===mode));
 
     const isDoh = (d.upstreamMode === 0);
     $('sb-doh-badge').textContent = isDoh ? 'DoH Privado' : 'DNS UDP';
@@ -1323,10 +1520,12 @@ async function loadDashboard(){
     if(d.bedtimeActive) pills += `<span class="badge b-purple">Horário de Pausa Ativo</span>`;
     $('hero-pills').innerHTML = pills;
 
+    const pctNum = Number(d.blockedPct||0);
     $('k-total').textContent = fmtNum(d.totalQueries);
     $('k-ret').textContent = `Retenção: ${d.retentionDays||30} dias`;
     $('k-blocked').textContent = fmtNum(d.blockedQueries);
-    $('k-pct').textContent = Number(d.blockedPct||0).toFixed(1)+'%';
+    $('k-pct').textContent = pctNum.toFixed(1)+'%';
+    $('k-pct-bar').style.width = Math.min(100, pctNum).toFixed(1)+'%';
     $('k-lat').textContent = Number(d.avgLatencyMs||0).toFixed(1)+' ms';
     $('k-cache').textContent = Number(d.cacheHitPct||0).toFixed(1)+'%';
     $('k-hashes').textContent = fmtNum(d.totalHashes);
@@ -1344,14 +1543,18 @@ async function loadDashboard(){
     $('sys-ram').textContent = `${fmtBytes(d.freeHeap)} livres`;
     const totalHeap = d.totalHeap || 327680;
     const ramPct = Math.max(5, Math.min(100, Math.round((1 - (d.freeHeap/totalHeap))*100)));
-    $('bar-ram').style.width = ramPct+'%';
+    setDonut('ring-ram','pct-ram', ramPct);
+
     $('sys-flash').textContent = `${fmtBytes(d.fsUsed)} / ${fmtBytes(d.fsTotal)}`;
     const fsPct = d.fsTotal ? Math.max(2, Math.min(100, Math.round((d.fsUsed*100)/d.fsTotal))) : 0;
-    $('bar-flash').style.width = fsPct+'%';
+    setDonut('ring-flash','pct-flash', fsPct);
+
     $('sys-wifi').textContent = `${d.ssid} (${d.rssi} dBm)`;
+    const q = d.rssi>-55?4:d.rssi>-68?3:d.rssi>-78?2:1;
+    $('sys-wifi-bars').innerHTML = [1,2,3,4].map(i=>`<span class="${i<=q?'on':''}" style="height:${i*3+3}px"></span>`).join('');
     $('sys-mdns').textContent = `http://${d.hostname}.local`;
-    $('sys-doh').textContent = isDoh ? `${fmtNum(d.dohServed)} consultas HTTPS` : 'Modo UDP 53';
-    $('sys-cache-sub').textContent = `Cache RAM: ${d.cacheUsed} / ${d.cacheMax} entradas`;
+    $('sys-doh').textContent = isDoh ? `${fmtNum(d.dohServed)} consultas` : 'Modo UDP 53';
+    $('sys-cache-sub').textContent = `Cache: ${d.cacheUsed}/${d.cacheMax}`;
 
     renderChart();
     renderTopList('top-blocked', d.topBlocked||[], true);
@@ -1375,14 +1578,18 @@ function renderChart(){
     const al = d.hourlyAllowed||[], bl = d.hourlyBlocked||[];
     let maxV = 1;
     for(let i=0;i<24;i++){ const t=(al[i]||0)+(bl[i]||0); if(t>maxV) maxV=t; }
+    $('cg-max').textContent = fmtShort(maxV);
+    $('cg-mid').textContent = fmtShort(Math.round(maxV/2));
     let html='';
     for(let i=0;i<24;i++){
       const a=al[i]||0, b=bl[i]||0;
-      const hA = Math.round((a/maxV)*150), hB = Math.round((b/maxV)*150);
+      const hA = Math.round((a/maxV)*158), hB = Math.round((b/maxV)*158);
       html += `<div class="bar-col">
-        <div class="bar-tip">${a+b} consultas (${b} bloq.)</div>
-        ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
-        ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+        <div class="bar-tip tnum">${fmtNum(a+b)} consultas &bull; ${fmtNum(b)} bloq.</div>
+        <div class="bar-stack">
+          ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
+          ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+        </div>
       </div>`;
     }
     box.innerHTML = html;
@@ -1390,19 +1597,24 @@ function renderChart(){
   } else {
     const days = d.dailyHistory||[];
     if(!days.length){
+      $('cg-max').textContent = '-'; $('cg-mid').textContent = '-';
       box.innerHTML = '<div style="margin:auto;color:var(--muted);font-size:13px">Sem histórico diário suficiente ainda</div>';
       axis.innerHTML = '<span>Início</span><span>Hoje</span>';
       return;
     }
     let maxV = 1;
     days.forEach(x=>{ if((x.a+x.b)>maxV) maxV=x.a+x.b; });
+    $('cg-max').textContent = fmtShort(maxV);
+    $('cg-mid').textContent = fmtShort(Math.round(maxV/2));
     box.innerHTML = days.map(x=>{
-      const hA = Math.round((x.a/maxV)*150), hB = Math.round((x.b/maxV)*150);
+      const hA = Math.round((x.a/maxV)*158), hB = Math.round((x.b/maxV)*158);
       const dt = x.d > 15000 ? new Date(x.d*86400*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ('Dia '+x.d);
       return `<div class="bar-col">
-        <div class="bar-tip">${dt}: ${x.a+x.b} (${x.b} bloq.)</div>
-        ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
-        ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+        <div class="bar-tip tnum">${dt}: ${fmtNum(x.a+x.b)} (${fmtNum(x.b)} bloq.)</div>
+        <div class="bar-stack">
+          ${hB>0?`<div class="bar-seg bar-block" style="height:${Math.max(3,hB)}px"></div>`:''}
+          ${hA>0?`<div class="bar-seg bar-allow" style="height:${Math.max(3,hA)}px"></div>`:''}
+        </div>
       </div>`;
     }).join('');
     axis.innerHTML = `<span>Retenção: últimos ${d.retentionDays||30} dias</span><span>Hoje</span>`;
@@ -1414,7 +1626,7 @@ function renderTopList(elId, arr, isRed){
   if(!arr.length){ el.innerHTML='<div class="card-sub">Nenhuma atividade registrada ainda...</div>'; return; }
   const maxC = Math.max(1, arr[0].count);
   el.innerHTML = arr.map(x=>`<div class="rank-row">
-    <div class="rank-head"><span class="rank-name mono" title="${esc(x.name)}">${esc(x.name)}</span><span>${fmtNum(x.count)}</span></div>
+    <div class="rank-head"><span class="rank-name mono" title="${esc(x.name)}">${esc(x.name)}</span><span class="tnum" style="font-weight:700">${fmtNum(x.count)}</span></div>
     <div class="rank-track"><div class="rank-fill ${isRed?'red':''}" style="width:${Math.round(x.count*100/maxC)}%"></div></div>
   </div>`).join('');
 }
@@ -1423,7 +1635,7 @@ function renderDevices(arr){
   const grid = $('devices-grid');
   grid.innerHTML = '';
   if(!arr.length){
-    grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Nenhum aparelho enviou consultas DNS ainda. Aponte o DNS do roteador ou do seu celular/PC para <strong>'+esc(gState.ip)+'</strong>.</div>';
+    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1">${ICONS.devices}<div>Nenhum aparelho enviou consultas DNS ainda.<br>Aponte o DNS do roteador ou do seu celular/PC para <strong>${esc(gState.ip)}</strong>.</div></div>`;
     return;
   }
   arr.forEach(c=>{
@@ -1441,7 +1653,7 @@ function renderDevices(arr){
       </div>
       <button class="btn btn-outline btn-sm">Editar</button>
     </div>
-    <div style="display:flex;justify-content:space-between;font-size:12.5px">
+    <div style="display:flex;justify-content:space-between;font-size:12.5px" class="tnum">
       <span><strong>${fmtNum(c.count)}</strong> consultas</span>
       <span style="color:var(--danger)"><strong>${fmtNum(c.blocked)}</strong> bloqueados (${pct}%)</span>
     </div>
@@ -1452,6 +1664,7 @@ function renderDevices(arr){
 }
 
 async function changeProtectionMode(val){
+  $('prot-menu').classList.add('hidden');
   const r = await api('/api/protection',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+val});
   if(r.ok){
     toast(val==='on' ? 'Proteção reativada!' : 'Filtro pausado (internet continua ativa)');
@@ -1572,7 +1785,10 @@ async function loadRules(){
   $('native-grid').innerHTML = NATIVE_TRACKERS.map(t=>{
     const on = (nMask & (1<<t.bit)) !== 0;
     return `<div class="svc-card ${on?'privacy':''}">
-      <div><div style="font-weight:700;font-size:13.5px">${t.name}</div><div class="card-sub" style="font-size:11.5px">${t.desc}</div></div>
+      <div class="svc-left">
+        <div class="brand-av" style="background:${t.bg}">${t.code}</div>
+        <div style="min-width:0"><div style="font-weight:700;font-size:13.5px">${t.name}</div><div class="card-sub" style="font-size:11.5px">${t.desc}</div></div>
+      </div>
       <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('native',${t.bit},this.checked,true)"><span class="slider"></span></label>
     </div>`;
   }).join('');
@@ -1581,7 +1797,10 @@ async function loadRules(){
   $('cat-grid').innerHTML = CATEGORIES.map(c=>{
     const on = (cMask & (1<<c.bit)) !== 0;
     return `<div class="svc-card ${on?'blocked':''}">
-      <div><div style="font-weight:700;font-size:14px">${c.name}</div><div class="card-sub" style="font-size:11.5px">${c.desc}</div></div>
+      <div class="svc-left">
+        <div class="brand-av" style="background:${c.bg}">${c.code}</div>
+        <div style="min-width:0"><div style="font-weight:700;font-size:14px">${c.name}</div><div class="card-sub" style="font-size:11.5px">${c.desc}</div></div>
+      </div>
       <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('category',${c.bit},this.checked,${c.bit<3})"><span class="slider"></span></label>
     </div>`;
   }).join('');
@@ -1609,7 +1828,10 @@ function renderAppsGrid(){
   $('apps-grid').innerHTML = list.map(a=>{
     const on = ((aMask >>> a.bit) & 1) !== 0;
     return `<div class="svc-card ${on?'blocked':''}">
-      <div><div style="font-weight:700;font-size:14px">${a.name}</div><span class="badge b-green">${a.tag}</span></div>
+      <div class="svc-left">
+        <div class="brand-av" style="background:${a.bg}">${a.code}</div>
+        <div style="min-width:0"><div style="font-weight:700;font-size:13.5px">${a.name}</div><span class="badge b-muted" style="margin-top:2px">${a.tag}</span></div>
+      </div>
       <label class="switch"><input type="checkbox" ${on?'checked':''} onchange="toggleMask('app',${a.bit},this.checked,false)"><span class="slider"></span></label>
     </div>`;
   }).join('');
@@ -1675,14 +1897,14 @@ async function loadLists(){
   const tb = $('lists-body'); tb.innerHTML = '';
   (d.lists||[]).forEach((l,i)=>{
     let st = '<span class="badge b-green">Aguardando</span>';
-    if(!l.enabled) st = '<span class="badge" style="background:#f1f5f1;color:#647468">Inativa</span>';
+    if(!l.enabled) st = '<span class="badge b-muted">Inativa</span>';
     else if(l.httpCode === 200 || l.count > 0) st = '<span class="badge b-ok">OK</span>';
     else if(l.httpCode !== 0) st = `<span class="badge b-red">Erro ${l.httpCode}</span>`;
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><label class="switch"><input type="checkbox" ${l.enabled?'checked':''}><span class="slider"></span></label></td>
       <td style="font-weight:700">${esc(l.name)}</td>
-      <td class="mono" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.url)}">${esc(l.url)}</td>
-      <td><span class="badge b-green">${fmtNum(l.count)}</span></td>
+      <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.url)}">${esc(l.url)}</td>
+      <td><span class="badge b-green tnum">${fmtNum(l.count)}</span></td>
       <td>${st}</td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
     tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
@@ -1710,10 +1932,6 @@ async function deleteList(idx){
 async function saveSyncSchedule(){
   await api('/api/lists/schedule',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+$('sync-schedule').value});
   toast('Agendamento salvo');
-}
-async function triggerSyncNow(){
-  await api('/api/sync/start',{method:'POST'});
-  pollSyncStatus();
 }
 async function pollSyncStatus(){
   try{
@@ -1780,8 +1998,8 @@ function renderQueryLog(){
   const body = $('ql-body'), mob = $('ql-mobile');
   body.innerHTML = ''; mob.innerHTML = '';
   if(!rows.length){
-    body.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px">Nenhum registro encontrado</td></tr>';
-    mob.innerHTML='<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px">Nenhum registro encontrado</div>';
+    body.innerHTML=`<tr><td colspan="7"><div class="empty-state">${ICONS.logs}<div>Nenhum registro encontrado com este filtro</div></div></td></tr>`;
+    mob.innerHTML=`<div class="empty-state">${ICONS.logs}<div>Nenhum registro encontrado</div></div>`;
     return;
   }
 
@@ -1793,19 +2011,19 @@ function renderQueryLog(){
       : `<span class="mono">${esc(e.client)}</span>`;
 
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="mono">${fmtTime(e.ts)}</td>
+    tr.innerHTML = `<td class="mono tnum">${fmtTime(e.ts)}</td>
       <td>${statusBadge(e.status)}</td>
       <td class="mono" style="font-weight:600">${esc(e.domain)}</td>
-      <td><span class="badge b-green">${qTypeName(e.qtype)}</span></td>
+      <td><span class="badge b-muted">${qTypeName(e.qtype)}</span></td>
       <td>${cliHtml}</td>
-      <td class="mono">${e.lat} ms</td>
+      <td class="mono tnum">${e.lat} ms</td>
       <td><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></td>`;
     tr.querySelector('button').onclick = ()=>quickRule(actType, e.domain);
     body.appendChild(tr);
 
     const mc = document.createElement('div');
     mc.className = 'log-mcard';
-    mc.innerHTML = `<div class="log-mtop">${statusBadge(e.status)}<span class="mono" style="color:var(--muted);font-size:11.5px">${fmtTime(e.ts)} &bull; ${e.lat} ms</span></div>
+    mc.innerHTML = `<div class="log-mtop">${statusBadge(e.status)}<span class="mono tnum" style="color:var(--muted);font-size:11.5px">${fmtTime(e.ts)} &bull; ${e.lat} ms</span></div>
       <div class="log-mdom mono">${esc(e.domain)}</div>
       <div class="log-mbot"><span style="font-size:12px;color:var(--muted)">${esc(e.clientName||e.client)} (${qTypeName(e.qtype)})</span><button class="btn ${isB?'btn-success':'btn-danger'} btn-sm">${isB?'Liberar':'Bloquear'}</button></div>`;
     mc.querySelector('button').onclick = ()=>quickRule(actType, e.domain);

@@ -22,13 +22,13 @@
 #endif
 #define BLOOM_BITS             (BLOOM_BYTES * 8U)
 #define HASH_BUCKETS           32U                     // Top 5 bits of 64-bit hash (2x fewer flash files!)
-#define MAX_HASHES_PER_BUCKET  3000U                   // 32 * 3,000 = 96,000 unique domains (768 KB -> always fits incremental merge!)
-#define MIN_FREE_FLASH_BYTES   (160U * 1024U)          // Reserve 160 KB free on LittleFS
+#define MAX_HASHES_PER_BUCKET  2200U                   // 32 * 2,200 = 70,400 unique domains (563 KB -> fits 832 KB OTA LittleFS!)
+#define MIN_FREE_FLASH_BYTES   (128U * 1024U)          // Reserve 128 KB free on LittleFS
 
 #define MAX_RAM_NATIVE_HASHES  112
-#define MAX_RAM_CAT_HASHES     200
-#define MAX_RAM_APP_HASHES     280
-#define MAX_RAM_BEDTIME_HASHES 128
+#define MAX_RAM_CAT_HASHES     260
+#define MAX_RAM_APP_HASHES     340
+#define MAX_RAM_BEDTIME_HASHES 180
 
 struct SyncProgress {
   volatile bool running;
@@ -110,33 +110,44 @@ static const char *const NATIVE_TRACKER_NAMES[MAX_NATIVE_TRACKERS] = {
 // 2. CONTENT CATEGORIES (Pornografia, Jogos de Azar, Namoro, Redes Sociais)
 // ============================================================================
 static const char *const CAT_PORN[] = {
-  "pornhub.com", "phncdn.com", "xvideos.com", "xvideos-cdn.com", "xnxx.com", "xnxx-cdn.com",
-  "xhamster.com", "xhcdn.com", "redtube.com", "youporn.com", "tube8.com", "spankbang.com",
-  "onlyfans.com", "chaturbate.com", "stripchat.com", "livejasmin.com", "bongacams.com",
-  "cam4.com", "eporner.com", "brazzers.com", "bangbros.com", "rule34.xxx", "nhentai.net",
+  "pornhub.com", "pornhub.org", "phncdn.com", "xvideos.com", "xvideos.es", "xvideos2.com", "xvideos3.com",
+  "xvideos-cdn.com", "xv-videos1.com", "xnxx.com", "xnxx2.com", "xnxx3.com", "xnxx-cdn.com",
+  "xhamster.com", "xhamster2.com", "xhamster.desi", "xhcdn.com", "redtube.com", "youporn.com",
+  "tube8.com", "spankbang.com", "onlyfans.com", "fansly.com", "erome.com", "redgifs.com",
+  "chaturbate.com", "stripchat.com", "livejasmin.com", "bongacams.com", "cam4.com", "cameraprive.com",
+  "eporner.com", "brazzers.com", "bangbros.com", "rule34.xxx", "nhentai.net",
   "fatalmodel.com", "photoacompanhantes.com", "skokka.com", "gpguia.net", "privacy.com.br",
-  "xv-videos1.com", "txxx.com", "beeg.com", "tnaflix.com", "sex.com", "xv.com", nullptr
+  "txxx.com", "beeg.com", "tnaflix.com", "sex.com", nullptr
 };
 static const char *const CAT_GAMBLING[] = {
   "bet365.com", "bet365.bet.br", "betano.com", "betano.bet.br", "blaze.com", "blaze.bet.br",
   "sportingbet.com", "sportingbet.bet.br", "pixbet.com", "pixbet.bet.br", "1xbet.com",
-  "stake.com", "estrelabet.com", "estrelabet.bet.br", "superbet.com", "superbet.bet.br",
-  "betfair.com", "betnacional.com", "betnacional.bet.br", "kto.com", "kto.bet.br",
-  "novibet.com", "novibet.bet.br", "parimatch.com", "betway.com", "pokerstars.com",
-  "888casino.com", "bodog.com", "vaidebet.com", "esportesdasorte.com", "cassinopix.com",
-  "bwin.com", "jonbet.com", "brabet.com", "f12.bet", "bet7k.com", nullptr
+  "stake.com", "stake.bet.br", "estrelabet.com", "estrelabet.bet.br", "superbet.com", "superbet.bet.br",
+  "betfair.com", "betfair.bet.br", "betnacional.com", "betnacional.bet.br", "kto.com", "kto.bet.br",
+  "novibet.com", "novibet.bet.br", "parimatch.com", "parimatch.bet.br", "betway.com", "betway.bet.br",
+  "pokerstars.com", "888casino.com", "bodog.com", "vaidebet.com", "vaidebet.bet.br",
+  "esportesdasorte.com", "esportesdasorte.bet.br", "cassinopix.com", "bwin.com",
+  "jonbet.com", "jonbet.bet.br", "brabet.com", "f12.bet", "f12.bet.br",
+  "bet7k.com", "bet7k.bet.br", "7k.bet.br", "luva.bet", "luva.bet.br",
+  "brazino777.com", "brazino777.bet.br", "pgsoft.com", nullptr
 };
 static const char *const CAT_DATING[] = {
-  "tinder.com", "gotinder.com", "tindersparks.com", "bumble.com", "badoo.com", "badoocdn.com",
-  "hinge.co", "grindr.com", "grindr.mobi", "okcupid.com", "happn.com", "happn.fr",
-  "parperfeito.com.br", "match.com", "pof.com", "meetic.com", "lovoo.com",
-  "innercircle.co", "ashleymadison.com", "eharmony.com", "zoosk.com", "boo.world",
-  "jaumo.com", "skout.com", "tagged.com", "scruff.com", "hornet.com", nullptr
+  "tinder.com", "gotinder.com", "tindersparks.com", "bumble.com", "bumble.app",
+  "badoo.com", "badoocdn.com", "hinge.co", "hinge.com", "grindr.com", "grindr.mobi",
+  "okcupid.com", "happn.com", "happn.fr", "parperfeito.com.br", "match.com",
+  "pof.com", "meetic.com", "lovoo.com", "innercircle.co", "ashleymadison.com",
+  "eharmony.com", "zoosk.com", "boo.world", "feeld.co", "jaumo.com",
+  "skout.com", "tagged.com", "scruff.com", "hornet.com", nullptr
 };
 static const char *const CAT_SOCIAL[] = {
-  "facebook.com", "fbcdn.net", "fb.com", "instagram.com", "cdninstagram.com",
-  "tiktok.com", "tiktokcdn.com", "tiktokv.com", "tiktokv.us", "twitter.com", "x.com",
-  "twimg.com", "snapchat.com", "reddit.com", "pinterest.com", "threads.net", "kwai.com", nullptr
+  "facebook.com", "fbcdn.net", "fb.com", "fb.me", "fbsbx.com",
+  "instagram.com", "cdninstagram.com", "ig.me", "instagr.am",
+  "tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokv.com", "tiktokv.us",
+  "byteoversea.com", "ibytedtos.com", "ibyteimg.com",
+  "twitter.com", "x.com", "twimg.com", "t.co",
+  "snapchat.com", "sc-cdn.net", "reddit.com", "redd.it", "redditmedia.com",
+  "pinterest.com", "pinimg.com", "threads.net", "kwai.com", "kwaicdn.com",
+  "bsky.app", "bsky.social", nullptr
 };
 
 static const char *const *const CATEGORY_CORES[MAX_CATEGORIES] = {
@@ -160,26 +171,26 @@ static const char *const CATEGORY_NAMES[MAX_CATEGORIES] = {
 // ============================================================================
 // 3. SITES, APPS & GAMES (20 Instant 1-Click Blocks)
 // ============================================================================
-static const char *const APP_TIKTOK[]    = { "tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokv.com", "tiktokv.us", "musical.ly", "byteoversea.com", "ibytedtos.com", "ibyteimg.com", "ttwstatic.com", nullptr };
+static const char *const APP_TIKTOK[]    = { "tiktok.com", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "tiktokv.us", "musical.ly", "muscdn.com", "byteoversea.com", "ibytedtos.com", "ibyteimg.com", "byteimg.com", "ttwstatic.com", nullptr };
 static const char *const APP_FACEBOOK[]  = { "facebook.com", "fbcdn.net", "fb.com", "fb.me", "fbsbx.com", "messenger.com", "facebook.net", "m.me", nullptr };
-static const char *const APP_INSTAGRAM[] = { "instagram.com", "cdninstagram.com", "ig.me", "instagr.am", nullptr };
+static const char *const APP_INSTAGRAM[] = { "instagram.com", "cdninstagram.com", "igcdn.com", "ig.me", "instagr.am", nullptr };
 static const char *const APP_TWITTER[]   = { "twitter.com", "x.com", "twimg.com", "t.co", "twttr.com", nullptr };
-static const char *const APP_YOUTUBE[]   = { "youtube.com", "youtu.be", "googlevideo.com", "ytimg.com", "youtube-nocookie.com", "youtubei.googleapis.com", "yt3.ggpht.com", nullptr };
-static const char *const APP_WHATSAPP[]  = { "whatsapp.com", "whatsapp.net", "wa.me", nullptr };
-static const char *const APP_DISCORD[]   = { "discord.com", "discordapp.com", "discordapp.net", "discord.gg", "discord.media", "discord.co", nullptr };
+static const char *const APP_YOUTUBE[]   = { "youtube.com", "youtu.be", "yt.be", "googlevideo.com", "ytimg.com", "youtube-nocookie.com", "youtubei.googleapis.com", "youtube.googleapis.com", "yt3.ggpht.com", nullptr };
+static const char *const APP_WHATSAPP[]  = { "whatsapp.com", "whatsapp.net", "whatsapp.biz", "wa.me", "wl.co", nullptr };
+static const char *const APP_DISCORD[]   = { "discord.com", "discordapp.com", "discordapp.net", "discord.gg", "discord.media", "discord.co", "discord.new", "discordstatus.com", nullptr };
 static const char *const APP_TWITCH[]    = { "twitch.tv", "ttvnw.net", "jtvnw.net", "twitchcdn.net", "ext-twitch.tv", nullptr };
 static const char *const APP_NETFLIX[]   = { "netflix.com", "nflxvideo.net", "nflximg.net", "nflximg.com", "nflxext.com", "nflxso.net", nullptr };
 static const char *const APP_REDDIT[]    = { "reddit.com", "redd.it", "redditmedia.com", "redditstatic.com", "redditinc.com", nullptr };
 static const char *const APP_SNAPCHAT[]  = { "snapchat.com", "sc-cdn.net", "snap-dev.net", "snapkit.co", "snap.com", nullptr };
-static const char *const APP_TELEGRAM[]  = { "telegram.org", "t.me", "telegram.me", "tdesktop.com", "telesco.pe", nullptr };
-static const char *const APP_ROBLOX[]    = { "roblox.com", "rbxcdn.com", "rbx.com", "robloxlabs.com", "rbxtrk.com", nullptr };
-static const char *const APP_FORTNITE[]  = { "epicgames.com", "fortnite.com", "unrealengine.com", "ol.epicgames.com", "epicgames.dev", nullptr };
-static const char *const APP_MINECRAFT[] = { "minecraft.net", "mojang.com", "minecraftservices.com", "minecraft-services.net", nullptr };
-static const char *const APP_FREEFIRE[]  = { "garena.com", "garenanow.com", "ff.garena.com", "dl.garena.com", "freefiremobile.com", "garena.sg", nullptr };
-static const char *const APP_LOL[]       = { "leagueoflegends.com", "riotgames.com", "riotcdn.net", "pvp.net", "rgpub.io", nullptr };
-static const char *const APP_STEAM[]     = { "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "steamserver.net", "steam-chat.com", nullptr };
-static const char *const APP_PSN[]       = { "playstation.com", "playstation.net", "sonyentertainmentnetwork.com", nullptr };
-static const char *const APP_XBOX[]      = { "xboxlive.com", "xbox.com", "xboxab.com", "xboxservices.com", nullptr };
+static const char *const APP_TELEGRAM[]  = { "telegram.org", "t.me", "telegram.me", "telegram.dog", "telegra.ph", "tdesktop.com", "telesco.pe", "cdn-telegram.org", nullptr };
+static const char *const APP_ROBLOX[]    = { "roblox.com", "rbxcdn.com", "rbx.com", "robloxlabs.com", "rbxtrk.com", "rbxinfra.net", nullptr };
+static const char *const APP_FORTNITE[]  = { "epicgames.com", "epicgames.net", "epicgames.dev", "fortnite.com", "unrealengine.com", "easyanticheat.net", nullptr };
+static const char *const APP_MINECRAFT[] = { "minecraft.net", "minecraft.com", "mojang.com", "minecraftservices.com", "minecraft-services.net", "minecraft-prod.net", nullptr };
+static const char *const APP_FREEFIRE[]  = { "garena.com", "garenanow.com", "garena.sg", "garena.co.id", "garena.tw", "ggblueshark.com", "freefiremobile.com", nullptr };
+static const char *const APP_LOL[]       = { "leagueoflegends.com", "leagueoflegends.net", "lolesports.com", "riotgames.com", "riotcdn.net", "pvp.net", "rgpub.io", nullptr };
+static const char *const APP_STEAM[]     = { "steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "steamserver.net", "steam-chat.com", "steamgames.com", "steamusercontent.com", "s.team", "valvesoftware.com", nullptr };
+static const char *const APP_PSN[]       = { "playstation.com", "playstation.net", "playstation.org", "sonyentertainmentnetwork.com", "sie.com", nullptr };
+static const char *const APP_XBOX[]      = { "xboxlive.com", "xbox.com", "xbox.co", "xbox.org", "xboxab.com", "xboxservices.com", nullptr };
 
 static const char *const *const APP_GAME_CORES[MAX_APPS_GAMES] = {
   APP_TIKTOK, APP_FACEBOOK, APP_INSTAGRAM, APP_TWITTER, APP_YOUTUBE,

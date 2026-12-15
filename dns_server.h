@@ -991,10 +991,13 @@ private:
   // Parental Control DNS Rewrites: YouTube Restricted Mode & SafeSearch
   bool getSafeRedirectIp(const char *domain, IPAddress &outIp) const {
     if (gConfig.youtubeRestrictMode > 0) {
-      if (strcmp(domain, "www.youtube.com") == 0 ||
+      if (strcmp(domain, "youtube.com") == 0 ||
+          strcmp(domain, "www.youtube.com") == 0 ||
           strcmp(domain, "m.youtube.com") == 0 ||
+          strcmp(domain, "music.youtube.com") == 0 ||
           strcmp(domain, "youtubei.googleapis.com") == 0 ||
           strcmp(domain, "youtube.googleapis.com") == 0 ||
+          strcmp(domain, "youtube-nocookie.com") == 0 ||
           strcmp(domain, "www.youtube-nocookie.com") == 0) {
         outIp = (gConfig.youtubeRestrictMode == 2) ? IPAddress(216, 239, 38, 120) : IPAddress(216, 239, 38, 119);
         return true;
@@ -1010,6 +1013,10 @@ private:
       }
       if (strcmp(domain, "www.bing.com") == 0 || strcmp(domain, "bing.com") == 0) {
         outIp = IPAddress(204, 79, 197, 220);
+        return true;
+      }
+      if (strcmp(domain, "www.duckduckgo.com") == 0 || strcmp(domain, "duckduckgo.com") == 0) {
+        outIp = IPAddress(52, 142, 124, 215);
         return true;
       }
     }

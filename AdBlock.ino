@@ -22,6 +22,7 @@
 #include <WebServer.h>
 #include <LittleFS.h>
 #include <ESPmDNS.h>
+#include <ArduinoOTA.h>
 #include <time.h>
 #include <esp_task_wdt.h>
 
@@ -50,6 +51,7 @@ bool gPendingFinishSetup = false;
 uint32_t gPendingFinishMs = 0;
 bool gPendingReboot = false;
 uint32_t gPendingRebootMs = 0;
+bool gOtaStarted = false;
 
 static uint32_t gLastWifiCheckMs = 0;
 static uint32_t gWifiDisconnectedSinceMs = 0;
@@ -162,6 +164,32 @@ void startHomeNetworkServices() {
   if (MDNS.begin(gConfig.hostname)) {
     MDNS.addService("http", "tcp", 80);
     Serial.printf("[NET] mDNS ativo: http://%s.local\n", gConfig.hostname);
+  }
+
+  if (!gOtaStarted) {
+    ArduinoOTA.setHostname(gConfig.hostname);
+    ArduinoOTA.onStart([]() {
+      Serial.println("[OTA] Iniciando atualizacao via Wi-Fi...");
+      gStats.saveToFlash();
+      gDnsServer.pauseDoHForSync(true);
+      esp_task_wdt_reset();
+    });
+    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+      esp_task_wdt_reset();
+      (void)progress;
+      (void)total;
+    });
+    ArduinoOTA.onEnd([]() {
+      Serial.println("\n[OTA] Firmware gravado com sucesso! Reiniciando...");
+    });
+    ArduinoOTA.onError([](ota_error_t error) {
+      Serial.printf("[OTA] Erro (%u)\n", (unsigned)error);
+      gDnsServer.pauseDoHForSync(false);
+    });
+    ArduinoOTA.begin();
+    gOtaStarted = true;
+    Serial.printf("[OTA] Wi-Fi OTA ativo (porta 3232) em %s / %s.local\n",
+                  WiFi.localIP().toString().c_str(), gConfig.hostname);
   }
 
   configTime((long)gConfig.tzOffsetHours * 3600L, 0, "a.st1.ntp.br", "pool.ntp.org", "time.google.com");
@@ -350,6 +378,7 @@ void loop() {
 
   gDnsServer.handle();
   gWebServer.handleClient();
+  if (gOtaStarted) ArduinoOTA.handle();
 
   if (gPendingFinishSetup && (int32_t)(millis() - gPendingFinishMs) >= 0) {
     gPendingFinishSetup = false;

@@ -100,13 +100,13 @@ inline void handleRoot() {
 inline void handleLogoFull() {
   addSecurityHeaders();
   gWebServer.sendHeader("Cache-Control", "public, max-age=86400");
-  gWebServer.send_P(200, "image/png", (const char *)LOGO_FULL_PNG, LOGO_FULL_PNG_LEN);
+  gWebServer.send_P(200, "image/svg+xml", LOGO_FULL_SVG);
 }
 
 inline void handleLogoIcon() {
   addSecurityHeaders();
   gWebServer.sendHeader("Cache-Control", "public, max-age=86400");
-  gWebServer.send_P(200, "image/png", (const char *)LOGO_ICON_PNG, LOGO_ICON_PNG_LEN);
+  gWebServer.send_P(200, "image/svg+xml", LOGO_ICON_SVG);
 }
 
 // ============================================================================
@@ -905,6 +905,8 @@ inline void setupWebServerRoutes() {
   gWebServer.collectHeaders(headerKeys, 2);
 
   gWebServer.on("/", HTTP_GET, handleRoot);
+  gWebServer.on("/logo-full.svg", HTTP_ANY, handleLogoFull);
+  gWebServer.on("/logo-icon.svg", HTTP_ANY, handleLogoIcon);
   gWebServer.on("/logo-full.png", HTTP_ANY, handleLogoFull);
   gWebServer.on("/logo-icon.png", HTTP_ANY, handleLogoIcon);
   gWebServer.on("/favicon.ico", HTTP_ANY, handleLogoIcon);

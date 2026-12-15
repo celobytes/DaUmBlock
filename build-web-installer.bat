@@ -26,20 +26,21 @@ if exist "%STAGE_DIR%" rmdir /S /Q "%STAGE_DIR%"
 mkdir "%STAGE_DIR%"
 copy /Y "%~dp0*.ino" "%STAGE_DIR%\" >nul
 copy /Y "%~dp0*.h"   "%STAGE_DIR%\" >nul
+if exist "%~dp0partitions.csv" copy /Y "%~dp0partitions.csv" "%STAGE_DIR%\" >nul
 
-call :build_target esp32   "esp32:esp32:esp32:FlashMode=dio,PartitionScheme=no_ota"
+call :build_target esp32   "esp32:esp32:esp32:FlashMode=dio,PartitionScheme=custom"
 if errorlevel 1 goto :cleanup_fail
 
-call :build_target esp32c3 "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=no_ota"
+call :build_target esp32c3 "esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=custom"
 if errorlevel 1 goto :cleanup_fail
 
-call :build_target esp32s2 "esp32:esp32:esp32s2:FlashMode=dio,PartitionScheme=no_ota"
+call :build_target esp32s2 "esp32:esp32:esp32s2:FlashMode=dio,PartitionScheme=custom"
 if errorlevel 1 goto :cleanup_fail
 
-call :build_target esp32s3 "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=no_ota"
+call :build_target esp32s3 "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=custom"
 if errorlevel 1 goto :cleanup_fail
 
-call :build_target esp32c6 "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=no_ota"
+call :build_target esp32c6 "esp32:esp32:esp32c6:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=custom"
 if errorlevel 1 goto :cleanup_fail
 
 rmdir /S /Q "%TEMP%\daumblock_stage"
