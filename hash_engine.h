@@ -1065,7 +1065,7 @@ private:
 
       bool began = false;
       if (isHttps) {
-        secClient->setInsecure();
+        secClient->useBuiltinCACertBundle();
         secClient->setTimeout(15);
         began = http.begin(*secClient, url);
       } else {
