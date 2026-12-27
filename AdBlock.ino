@@ -13,7 +13,7 @@
  * Required Arduino IDE settings:
  *   - Board: Any ESP32 / ESP32-C3 / ESP32-S2 / ESP32-S3 / ESP32-C6 (>= 4MB Flash)
  *   - USB CDC On Boot: Enabled (for native USB chips: C3 / S2 / S3 / C6)
- *   - Partition Scheme: No OTA (2MB APP/2MB SPIFFS)
+ *   - Partition Scheme: Custom (usa o partitions.csv desta pasta, com OTA)
  * ============================================================================
  */
 
@@ -62,6 +62,25 @@ static uint32_t gBootBtnPressStartMs = 0;
 static uint32_t gLedOffAtMs = 0;
 static uint32_t gLastAutoSyncCheckMs = 0;
 static uint32_t gAutoBootSyncAtMs = 0;
+
+// Senha aleatoria unica de cada placa (OTA e AP de recuperacao), salva na NVS.
+// Chamar somente com o Wi-Fi ligado, para o esp_random() ter boa entropia.
+const char *getDevicePassword() {
+  static char pass[17] = "";
+  if (pass[0] != '\0') return pass;
+
+  Preferences prefs;
+  prefs.begin("daumblock", false);
+  String saved = prefs.getString("devpass", "");
+  if (saved.length() == 16) {
+    safeStrCopy(pass, saved.c_str(), sizeof(pass));
+  } else {
+    generateRandomHex(pass, 16);
+    prefs.putString("devpass", pass);
+  }
+  prefs.end();
+  return pass;
+}
 
 // ============================================================================
 // LED & Sync Lifecycle Helpers
@@ -130,9 +149,11 @@ void initHardwareWatchdog() {
 }
 
 // Start AP using user's custom SSID, WPA2 password (if set) and Hidden SSID option
-void startSecuredSoftAp(const char *fallbackSsid) {
+void startSecuredSoftAp(const char *fallbackSsid, bool requirePassword) {
   const char *ssid = (gConfig.apSsid[0] != '\0') ? gConfig.apSsid : fallbackSsid;
   const char *pass = (strlen(gConfig.apPass) >= 8) ? gConfig.apPass : nullptr;
+  // O AP de recuperacao da acesso ao painel: nunca pode ficar aberto
+  if (!pass && requirePassword) pass = getDevicePassword();
   int hidden = gConfig.apHidden ? 1 : 0;
 
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
@@ -148,7 +169,7 @@ void startSetupApMode() {
   gApSetupMode = true;
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);
-  startSecuredSoftAp("DáUmBlock-Setup");
+  startSecuredSoftAp("DáUmBlock-Setup", false);
   gDnsServer.begin(true, IPAddress(192, 168, 4, 1));
 }
 
@@ -170,6 +191,7 @@ void startHomeNetworkServices() {
 
   if (!gOtaStarted) {
     ArduinoOTA.setHostname(gConfig.hostname);
+    ArduinoOTA.setPassword(getDevicePassword());
     ArduinoOTA.onStart([]() {
       Serial.println("[OTA] Iniciando atualizacao via Wi-Fi...");
       gStats.saveToFlash();
@@ -192,6 +214,7 @@ void startHomeNetworkServices() {
     gOtaStarted = true;
     Serial.printf("[OTA] Wi-Fi OTA ativo (porta 3232) em %s / %s.local\n",
                   WiFi.localIP().toString().c_str(), gConfig.hostname);
+    Serial.printf("[SEC] Senha do OTA e do AP de recuperacao: %s (anote!)\n", getDevicePassword());
   }
 
   configTime((long)gConfig.tzOffsetHours * 3600L, 0, "a.st1.ntp.br", "pool.ntp.org", "time.google.com");
@@ -329,7 +352,7 @@ void maintainWifi24x7() {
     if (gConfig.recoveryApEnabled && !gRecoveryApStarted && (now - gWifiDisconnectedSinceMs > 120000UL)) {
       gRecoveryApStarted = true;
       WiFi.mode(WIFI_AP_STA);
-      startSecuredSoftAp("DáUmBlock-Recovery");
+      startSecuredSoftAp("DáUmBlock-Recovery", true);
     }
   }
 }

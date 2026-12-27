@@ -453,7 +453,7 @@ private:
                          uint8_t *respOut, int respMax, bool &connClose) {
     connClose = false;
     if (!cli.connected()) {
-      cli.setInsecure();
+      cli.useBuiltinCACertBundle();
       cli.setTimeout(3);
       if (!cli.connect(u.host, u.port)) return -1;
     }
