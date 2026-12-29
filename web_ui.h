@@ -738,7 +738,7 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title">Motor de Bloqueio em Hash 64-bit</div>
-              <div class="card-sub">Transforma listas enormes do GitHub / AdGuard em hashes de 8 bytes — cabem mais de 200 mil domínios na Flash do ESP32</div>
+              <div class="card-sub">Cada hash ocupa 8 bytes. A capacidade depende das listas e da memória disponível na placa.</div>
             </div>
             <select id="sync-schedule" style="width:auto;padding:7px 11px" onchange="saveSyncSchedule()">
               <option value="0">Atualização Manual</option>
@@ -746,9 +746,10 @@ details.adv[open] summary{margin-bottom:12px}
               <option value="2">Auto-atualizar a cada 7 dias</option>
             </select>
           </div>
+          <div class="guide-step" id="sync-status" role="status">Verificando atualização das listas...</div>
           <div class="grid-3" style="margin-bottom:0">
-            <div class="guide-step" style="margin:0"><div class="card-sub">Hashes Únicos Ativos</div><div class="tnum" style="font-size:22px;font-weight:800;color:var(--primary)" id="hl-total">0</div></div>
-            <div class="guide-step" style="margin:0"><div class="card-sub">Tamanho Compactado vs Original</div><div class="tnum" style="font-size:15.5px;font-weight:800;color:var(--success)" id="hl-size">0 KB</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Hashes únicos na base</div><div class="tnum" style="font-size:22px;font-weight:800;color:var(--primary)" id="hl-total">-</div></div>
+            <div class="guide-step" style="margin:0"><div class="card-sub">Tamanho Compactado vs Original</div><div class="tnum" style="font-size:15.5px;font-weight:800;color:var(--success)" id="hl-size">-</div></div>
             <div class="guide-step" style="margin:0"><div class="card-sub">Espaço Livre na Flash</div><div class="tnum" style="font-size:15.5px;font-weight:800" id="hl-flash">-</div></div>
           </div>
         </div>
@@ -757,13 +758,13 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title">Listas de Bloqueio</div>
-              <div class="card-sub">AdGuard DNS Filter + Malware ativados por padrão. As atualizações acontecem automaticamente em segundo plano.</div>
+              <div class="card-sub">A contagem de domínios pode ser de uma tentativa anterior. HTTP 200 só confirma que o servidor respondeu com sucesso.</div>
             </div>
             <button class="btn btn-primary btn-sm" onclick="openAdguardCatalog()">+ Buscar Mais Listas</button>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Ativa</th><th>Lista</th><th>Origem</th><th>Domínios</th><th>Status</th><th>Ação</th></tr></thead>
+              <thead><tr><th>Selecionada</th><th>Lista</th><th>Origem</th><th>Última contagem</th><th>Última tentativa</th><th>Ação</th></tr></thead>
               <tbody id="lists-body"></tbody>
             </table>
           </div>
@@ -1521,7 +1522,7 @@ function switchTab(tab){
   });
   if(tab==='dashboard' || tab==='devices') loadDashboard();
   if(tab==='parental') loadRules();
-  if(tab==='privacy'){ loadLists(); loadRules(); }
+  if(tab==='privacy'){ pollSyncStatus(true); loadRules(); }
   if(tab==='querylog') loadQueryLog();
   if(tab==='settings'){ loadSettings(); loadLocalDns(); updateGuideIps(); }
   window.scrollTo({top:0,behavior:'smooth'});
@@ -1804,16 +1805,13 @@ function renderCatalogItems(){
       row.querySelector('button').onclick = async (ev)=>{
         const btn = ev.currentTarget;
         btn.disabled = true; btn.textContent = 'Adicionando...';
-        const r = await api('/api/lists/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`name=${encodeURIComponent(item.name.slice(0,38))}&url=${encodeURIComponent(item.downloadUrl)}`});
-        if(r.ok){
+        if(await saveListChange('add', `name=${encodeURIComponent(item.name.slice(0,38))}&url=${encodeURIComponent(item.downloadUrl)}`)){
           gState.listUrls.add(item.downloadUrl);
           btn.className='btn btn-outline btn-sm';
           btn.textContent='Já adicionada';
           toast('Lista adicionada!');
-          pollSyncStatus();
-          loadLists();
         }
-        else { btn.disabled=false; btn.textContent='+ Adicionar'; toast(r.error||'Limite de listas atingido'); }
+        else { btn.disabled=false; btn.textContent='+ Adicionar'; }
       };
     }
     box.appendChild(row);
@@ -1964,8 +1962,7 @@ async function removeCustomRule(type, dom){
 }
 
 // ==================== BLOCKLISTS & HASH SYNC ====================
-async function loadLists(){
-  const d = await api('/api/lists');
+function renderLists(d){
   gState.listUrls = new Set((d.lists||[]).map(l=>l.url));
   $('hl-total').textContent = fmtNum(d.totalHashes);
   const hb = (d.totalHashes||0)*8;
@@ -1975,15 +1972,16 @@ async function loadLists(){
 
   const tb = $('lists-body'); tb.innerHTML = '';
   (d.lists||[]).forEach((l,i)=>{
-    let st = '<span class="badge b-green">Aguardando</span>';
+    // A contagem anterior pode sobreviver a uma falha ou a um HTTP 200 sem domínios.
+    let st = '<span class="badge b-muted">Sem registro</span>';
     if(!l.enabled) st = '<span class="badge b-muted">Inativa</span>';
-    else if(l.httpCode === 200 || l.count > 0) st = '<span class="badge b-ok">OK</span>';
-    else if(l.httpCode !== 0) st = `<span class="badge b-red">Erro ${l.httpCode}</span>`;
+    else if(l.httpCode === 200) st = l.count ? '<span class="badge b-blue">HTTP 200</span>' : '<span class="badge b-warn">Sem domínios</span>';
+    else if(l.httpCode) st = `<span class="badge b-red">${l.httpCode>0?'Erro HTTP':'Falha'} ${esc(l.httpCode)}</span>`;
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><label class="switch"><input type="checkbox" ${l.enabled?'checked':''}><span class="slider"></span></label></td>
       <td style="font-weight:700">${esc(l.name)}</td>
       <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.url)}">${esc(l.url)}</td>
-      <td><span class="badge b-green tnum">${fmtNum(l.count)}</span></td>
+      <td><span class="badge b-muted tnum">${l.count ? fmtNum(l.count) : '-'}</span></td>
       <td>${st}</td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
     tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
@@ -1991,42 +1989,88 @@ async function loadLists(){
     tb.appendChild(tr);
   });
 }
+async function saveListChange(action, body){
+  try{
+    const r = await api('/api/lists/'+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+    if(r.ok){
+      if(action!=='schedule') pollSyncStatus(true);
+      return true;
+    }
+    toast(r.error||'Não foi possível salvar a alteração');
+  }catch(e){
+    if(e.message==='unauthorized') return false;
+    toast('Não foi possível confirmar a alteração');
+  }
+  pollSyncStatus(true);
+  return false;
+}
 async function toggleList(idx, en){
-  await api('/api/lists/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}&enabled=${en?1:0}`});
-  toast(en ? 'Lista ativada!' : 'Lista desativada');
-  pollSyncStatus();
-  loadLists();
+  if(await saveListChange('toggle', `idx=${idx}&enabled=${en?1:0}`)) toast('Seleção salva');
 }
 async function addBlocklist(){
   const name=$('nl-name').value.trim(), url=$('nl-url').value.trim();
   if(!name||!url){ toast('Preencha nome e URL da lista'); return; }
-  const r = await api('/api/lists/add',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`name=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`});
-  if(r.ok){ $('nl-name').value=''; $('nl-url').value=''; toast('Lista adicionada!'); pollSyncStatus(); loadLists(); }
-  else toast(r.error||'Erro ao adicionar');
+  if(await saveListChange('add', `name=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`)){
+    $('nl-name').value=''; $('nl-url').value=''; toast('Lista adicionada!');
+  }
 }
 async function deleteList(idx){
-  await api('/api/lists/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}`});
-  toast('Lista removida'); pollSyncStatus(); loadLists();
+  if(await saveListChange('delete', 'idx='+idx)) toast('Lista removida');
 }
 async function saveSyncSchedule(){
-  await api('/api/lists/schedule',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+$('sync-schedule').value});
-  toast('Agendamento salvo');
+  if(await saveListChange('schedule', 'mode='+$('sync-schedule').value)) toast('Agendamento salvo');
 }
-async function pollSyncStatus(){
+function syncStatusText(s){
+  if(s.running){
+    const step = ['', s.currentListIdx?'Baixando listas':'Preparando listas', 'Removendo duplicatas', 'Preparando o filtro'][s.phase];
+    const progress = s.phase===1 && s.currentListIdx ? ` (${s.currentListIdx} de ${s.totalEnabledLists})` : '';
+    return (step||'Atualizando listas')+progress+'. A consulta à base de hashes está pausada.';
+  }
+  if(s.hadError && s.phase===2) return 'Falha ao gravar a base na memória flash.';
+  if(s.flashLimit) return 'Atualização parcial. A placa atingiu o limite da memória flash.'+(s.hadError?' Também houve erros.':'');
+  if(s.hadError) return s.done && s.phase===4 && s.uniqueHashes
+    ? 'Atualização parcial. Houve erros ao baixar as listas.'
+    : 'Falha na atualização. Confira a conexão e as listas selecionadas.';
+  if(!s.done) return 'Nenhuma atualização registrada desde a inicialização.';
+  if(!s.totalEnabledLists) return 'Nenhuma lista para baixar nesta atualização.';
+  if(!s.uniqueHashes) return 'Nenhum hash gerado. Confira as listas selecionadas.';
+  return 'Processamento concluído. Confira a última tentativa de cada lista.';
+}
+let syncController, lastSyncStatus;
+async function pollSyncStatus(refreshLists=false){
+  clearTimeout(gState.syncTimer);
+  if(syncController) syncController.abort();
+  const controller = syncController = new AbortController();
+  const opts = {signal:controller.signal};
+  const timeout = setTimeout(()=>controller.abort(), 10000);
+  const status = $('sync-status');
+  const stale = ()=>controller!==syncController || $('view-app').classList.contains('hidden');
   try{
-    const s = await api('/api/sync/status');
-    if(s.running){
-      gState.wasSyncing = true;
-      clearTimeout(gState.syncTimer);
-      gState.syncTimer = setTimeout(pollSyncStatus, 3000);
-    } else {
-      if(gState.wasSyncing){
-        gState.wasSyncing = false;
-        loadDashboard();
-        if(gState.currentTab==='privacy') loadLists();
-      }
+    const s = await api('/api/sync/status', opts);
+    if(stale()) return;
+    if(['running','done','hadError','flashLimit'].some(k=>typeof s[k]!=='boolean')) throw new Error();
+    const finished = gState.wasSyncing && !s.running;
+    gState.wasSyncing = s.running;
+    const snapshot = JSON.stringify(s);
+    if(gState.currentTab==='privacy' && (refreshLists || (!s.running && lastSyncStatus!==snapshot))){
+      const d = await api('/api/lists', opts);
+      if(stale()) return;
+      if(!Array.isArray(d.lists)) throw new Error();
+      renderLists(d);
     }
-  }catch(e){}
+    if(snapshot!==lastSyncStatus) status.textContent = syncStatusText(s);
+    lastSyncStatus = snapshot;
+    if(finished) loadDashboard();
+    if(s.running || gState.currentTab==='privacy') gState.syncTimer = setTimeout(pollSyncStatus, s.running?3000:15000);
+  }catch(e){
+    if(stale() || e.message==='unauthorized') return;
+    gState.wasSyncing = false;
+    lastSyncStatus = null;
+    status.textContent = 'Os dados podem estar desatualizados. Tentando reconectar...';
+    gState.syncTimer = setTimeout(()=>pollSyncStatus(true), 6000);
+  }finally{
+    clearTimeout(timeout);
+  }
 }
 
 // ==================== REGISTROS ====================
