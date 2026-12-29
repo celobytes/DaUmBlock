@@ -760,7 +760,7 @@ details.adv[open] summary{margin-bottom:12px}
               <div class="card-title">Listas de Bloqueio</div>
               <div class="card-sub">A contagem de domínios pode ser de uma tentativa anterior. HTTP 200 só confirma que o servidor respondeu com sucesso.</div>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="openAdguardCatalog()">+ Buscar Mais Listas</button>
+            <button id="catalog-open" class="btn btn-primary btn-sm" onclick="openAdguardCatalog()">+ Buscar Mais Listas</button>
           </div>
           <div class="table-wrap">
             <table>
@@ -774,7 +774,7 @@ details.adv[open] summary{margin-bottom:12px}
               <div class="field" style="margin:0"><label>Nome da Lista</label><input id="nl-name" type="text" placeholder="Ex: Minha Lista GitHub"></div>
               <div class="field" style="margin:0"><label>URL Raw (HTTPS)</label><input id="nl-url" type="url" placeholder="https://raw.githubusercontent.com/..."></div>
             </div>
-            <button class="btn btn-outline btn-sm" onclick="addBlocklist()">+ Adicionar URL</button>
+            <button id="nl-add" class="btn btn-outline btn-sm" onclick="addBlocklist()">+ Adicionar URL</button>
           </div>
         </div>
 
@@ -1962,6 +1962,12 @@ async function removeCustomRule(type, dom){
 }
 
 // ==================== BLOCKLISTS & HASH SYNC ====================
+let listState = 'loading';
+function setListState(state){
+  listState = state;
+  $('sync-schedule').disabled = state==='saving';
+  document.querySelectorAll('#lists-body input,#lists-body button,#nl-add,#catalog-open').forEach(el=>el.disabled=state!=='ready');
+}
 function renderLists(d){
   gState.listUrls = new Set((d.lists||[]).map(l=>l.url));
   $('hl-total').textContent = fmtNum(d.totalHashes);
@@ -1984,24 +1990,39 @@ function renderLists(d){
       <td><span class="badge b-muted tnum">${l.count ? fmtNum(l.count) : '-'}</span></td>
       <td>${st}</td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
-    tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
-    tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>deleteList(i));
+    tr.querySelector('input').onchange = (ev)=>tr.isConnected && toggleList(i, ev.target.checked);
+    tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>{
+      if(tr.isConnected) deleteList(i);
+      else toast('As listas mudaram. Confira a seleção novamente.');
+    });
     tb.appendChild(tr);
   });
+  setListState('ready');
 }
 async function saveListChange(action, body){
+  if(listState==='saving' || (action!=='schedule' && listState!=='ready')){
+    toast('Aguarde a leitura das listas');
+    return false;
+  }
+  // A exclusão desloca os índices. Só uma leitura posterior ao POST libera a tabela.
+  setListState('saving');
+  clearTimeout(gState.syncTimer);
+  if(syncController) syncController.abort();
+  syncController = null;
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), 10000);
   try{
-    const r = await api('/api/lists/'+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-    if(r.ok){
-      if(action!=='schedule') pollSyncStatus(true);
-      return true;
-    }
+    const r = await api('/api/lists/'+action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,signal:controller.signal});
+    if(r.ok) return true;
     toast(r.error||'Não foi possível salvar a alteração');
   }catch(e){
     if(e.message==='unauthorized') return false;
     toast('Não foi possível confirmar a alteração');
+  }finally{
+    clearTimeout(timeout);
+    setListState('loading');
+    if(!$('view-app').classList.contains('hidden')) await pollSyncStatus(true);
   }
-  pollSyncStatus(true);
   return false;
 }
 async function toggleList(idx, en){
@@ -2026,9 +2047,13 @@ function syncStatusText(s){
     const progress = s.phase===1 && s.currentListIdx ? ` (${s.currentListIdx} de ${s.totalEnabledLists})` : '';
     return (step||'Atualizando listas')+progress+'. A consulta à base de hashes está pausada.';
   }
+  // Sem Wi-Fi, o firmware conserva os contadores e a fase da tentativa anterior.
+  if(s.hadError && s.message==='Sem conexao Wi-Fi para baixar listas') return 'Sem Wi-Fi na placa. A atualização das listas não começou.';
   if(s.hadError && s.phase===2) return 'Falha ao gravar a base na memória flash.';
+  const partial = s.done && s.phase===4 && s.uniqueHashes>0;
+  if(s.flashLimit && !partial) return 'Limite da memória flash atingido. Nenhum hash novo confirmado.';
   if(s.flashLimit) return 'Atualização parcial. A placa atingiu o limite da memória flash.'+(s.hadError?' Também houve erros.':'');
-  if(s.hadError) return s.done && s.phase===4 && s.uniqueHashes
+  if(s.hadError) return partial
     ? 'Atualização parcial. Houve erros ao baixar as listas.'
     : 'Falha na atualização. Confira a conexão e as listas selecionadas.';
   if(!s.done) return 'Nenhuma atualização registrada desde a inicialização.';
@@ -2038,26 +2063,35 @@ function syncStatusText(s){
 }
 let syncController, lastSyncStatus;
 async function pollSyncStatus(refreshLists=false){
+  if(listState==='saving') return;
+  if(refreshLists) setListState('loading');
   clearTimeout(gState.syncTimer);
   if(syncController) syncController.abort();
-  const controller = syncController = new AbortController();
-  const opts = {signal:controller.signal};
-  const timeout = setTimeout(()=>controller.abort(), 10000);
+  let controller;
+  async function read(url){
+    controller = syncController = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(), 10000);
+    try{ return await api(url,{signal:controller.signal}); }
+    finally{ clearTimeout(timeout); }
+  }
   const status = $('sync-status');
   const stale = ()=>controller!==syncController || $('view-app').classList.contains('hidden');
+  let freshLists = false;
   try{
-    const s = await api('/api/sync/status', opts);
+    const s = await read('/api/sync/status').catch(()=>null);
     if(stale()) return;
-    if(['running','done','hadError','flashLimit'].some(k=>typeof s[k]!=='boolean')) throw new Error();
-    const finished = gState.wasSyncing && !s.running;
-    gState.wasSyncing = s.running;
-    const snapshot = JSON.stringify(s);
-    if(gState.currentTab==='privacy' && (refreshLists || (!s.running && lastSyncStatus!==snapshot))){
-      const d = await api('/api/lists', opts);
+    const valid = s && ['running','done','hadError','flashLimit'].every(k=>typeof s[k]==='boolean');
+    const snapshot = valid ? JSON.stringify(s) : null;
+    if(gState.currentTab==='privacy' && (listState!=='ready' || !valid || (!s.running && lastSyncStatus!==snapshot))){
+      const d = await read('/api/lists');
       if(stale()) return;
       if(!Array.isArray(d.lists)) throw new Error();
       renderLists(d);
+      freshLists = true;
     }
+    if(!valid) throw new Error();
+    const finished = gState.wasSyncing && !s.running;
+    gState.wasSyncing = s.running;
     if(snapshot!==lastSyncStatus) status.textContent = syncStatusText(s);
     lastSyncStatus = snapshot;
     if(finished) loadDashboard();
@@ -2066,10 +2100,9 @@ async function pollSyncStatus(refreshLists=false){
     if(stale() || e.message==='unauthorized') return;
     gState.wasSyncing = false;
     lastSyncStatus = null;
-    status.textContent = 'Os dados podem estar desatualizados. Tentando reconectar...';
+    if(!freshLists) setListState('loading');
+    status.textContent = freshLists ? 'Listas lidas, progresso indisponível. Tentando reconectar...' : 'Os dados podem estar desatualizados. Tentando reconectar...';
     gState.syncTimer = setTimeout(()=>pollSyncStatus(true), 6000);
-  }finally{
-    clearTimeout(timeout);
   }
 }
 
