@@ -865,6 +865,7 @@ details.adv[open] summary{margin-bottom:12px}
           </div>
           <button class="btn btn-outline btn-sm" onclick="loadDashboard()">Atualizar</button>
         </div>
+        <div id="devices-warning" class="banner warn hidden" role="status"></div>
         <div id="devices-grid" class="dev-grid"></div>
       </section>
 
@@ -1297,7 +1298,7 @@ const FALLBACK_CATALOG = [
 
 let gState = {
   ip:'', hostname:'daumblock',
-  dashData:null, dashRequest:null, chartMode:'24h',
+  dashData:null, dashRequest:null, dashStarted:0, chartMode:'24h',
   queryLog:[], blockedLog:[], logView:'all',
   rulesData:null, appFilter:'all',
   currentTab:'dashboard', cfgSub:'dns',
@@ -1423,6 +1424,7 @@ function setSetupStep(step){
   if(step===2) scanWifi('setup-wifi-list','sw-ssid');
 }
 function showLogin(){
+  resetDashboard();
   if(gState.dashTimer){ clearInterval(gState.dashTimer); gState.dashTimer=null; }
   if(gState.syncTimer){ clearTimeout(gState.syncTimer); gState.syncTimer=null; }
   $('view-setup').classList.add('hidden'); $('view-login').classList.remove('hidden'); $('view-app').classList.add('hidden');
@@ -1433,9 +1435,10 @@ function showApp(){
   switchTab('dashboard');
   pollSyncStatus();
   if(!gState.dashTimer) gState.dashTimer = setInterval(()=>{
-    if(gState.wasSyncing) return;
-    if(gState.currentTab==='dashboard' || gState.currentTab==='devices') loadDashboard();
-    else if(gState.currentTab==='querylog') loadQueryLog();
+    if(gState.currentTab==='dashboard' || gState.currentTab==='devices' || guideNeedsIp()){
+      // Mesmo que o acompanhamento da sincronização falhe, repetir a leitura a cada dois ciclos.
+      if(!gState.dashRequest && (!gState.wasSyncing || performance.now()-gState.dashStarted>=11000)) loadDashboard();
+    } else if(!gState.wasSyncing && gState.currentTab==='querylog') loadQueryLog();
   }, 6000);
 }
 
@@ -1525,7 +1528,7 @@ function switchTab(tab){
   if(tab==='parental') loadRules();
   if(tab==='privacy'){ loadLists(); loadRules(); }
   if(tab==='querylog') loadQueryLog();
-  if(tab==='settings'){ loadSettings(); loadLocalDns(); updateGuideIps(); }
+  if(tab==='settings'){ loadSettings(); loadLocalDns(); refreshGuide(); }
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -1536,7 +1539,7 @@ function setCfgSub(sub){
     $('cfg-'+s).classList.toggle('hidden', s!==sub);
   });
   if(sub==='localdns') loadLocalDns();
-  if(sub==='guide') updateGuideIps();
+  if(sub==='guide') refreshGuide();
 }
 function openLocalDnsTab(){ switchTab('settings'); setCfgSub('localdns'); }
 
@@ -1552,18 +1555,48 @@ function setDonut(ringId, pctId, pct){
 }
 
 // ==================== DASHBOARD & DEVICES ====================
+function showDashboardGauges(visible){
+  ['k-pct-bar','ring-ram','ring-flash'].forEach(id=>$(id).classList.toggle('hidden', !visible));
+}
+function clearDashboardNumbers(){
+  ['k-total','k-ret','k-blocked','k-pct','k-lat','k-cache','k-hashes','k-ratio',
+   'cg-max','cg-mid','sys-uptime','sys-ram','sys-flash','sys-wifi','sys-mdns','sys-doh','sys-cache-sub',
+   'pct-ram','pct-flash'].forEach(id=>$(id).textContent = '-');
+  showDashboardGauges(false);
+}
+function resetDashboard(){
+  if(gState.dashRequest) gState.dashRequest.abort();
+  gState.dashRequest = gState.dashData = null;
+  gState.ip = '';
+  closeDeviceModal();
+  clearDashboardNumbers();
+  ['chart-main','chart-axis','devices-grid','top-blocked','top-queried','sys-wifi-bars','hero-pills'].forEach(id=>$(id).textContent = '');
+  $('hero-card').classList.remove('paused','off');
+  $('hero-title').textContent = 'Verificando filtro...';
+  $('hero-sub').textContent = 'Aguardando dados da placa.';
+  $('hero-actions').classList.add('hidden');
+  $('prot-menu').classList.add('hidden');
+  $('devices-warning').classList.add('hidden');
+  $('prot-btn-lbl').textContent = $('sb-doh-badge').textContent = '...';
+  updateGuideIps();
+  updateLocalDnsIpSuggestions([]);
+}
 async function loadDashboard(){
+  gState.dashStarted = performance.now();
   if(gState.dashRequest) gState.dashRequest.abort();
   const request = gState.dashRequest = new AbortController();
   const timeout = setTimeout(()=>request.abort(), 5000);
   try{
     const d = await api('/api/dashboard',{signal:request.signal});
     if(request!==gState.dashRequest) return;
-    if(!d || !d.ip || d.ip==='0.0.0.0' || typeof d.protectionActive!=='boolean' || !Array.isArray(d.topClients)
+    if(!d || !d.ip || d.ip==='0.0.0.0' || typeof d.protectionActive!=='boolean'
        || !Number.isFinite(d.totalQueries) || !Number.isFinite(d.blockedQueries)) throw new Error('dashboard');
+    const clients = Array.isArray(d.topClients) ? d.topClients : null;
+    if(d.syncRunning===false && gState.currentTab!=='privacy') gState.wasSyncing = false;
     gState.dashData = d;
     gState.ip = d.ip; gState.hostname = d.hostname;
     $('hero-actions').classList.remove('hidden');
+    showDashboardGauges(true);
 
     const mode = d.protectionMode || 'on';
     const pb = $('prot-btn');
@@ -1580,7 +1613,7 @@ async function loadDashboard(){
 
     const hc = $('hero-card');
     hc.classList.remove('paused','off');
-    const waiting = d.protectionActive && (!d.totalQueries || !d.topClients.length);
+    const waiting = d.protectionActive && (!d.totalQueries || (clients && !clients.length));
     $('hero-guide').classList.toggle('hidden', !waiting);
     if(!d.protectionActive){
       if(d.protectionMode === 'off'){
@@ -1610,7 +1643,7 @@ async function loadDashboard(){
     if(d.bedtimeActive) pills += `<span class="badge b-purple">Horário de Pausa Ativo</span>`;
     if(d.localDnsCount>0) pills += `<span class="badge b-blue">DNS Local: ${d.localDnsCount}</span>`;
     $('hero-pills').innerHTML = pills;
-    updateLocalDnsIpSuggestions(d.topClients||[]);
+    updateLocalDnsIpSuggestions(clients||[]);
 
     const pctNum = Number(d.blockedPct||0);
     $('k-total').textContent = fmtNum(d.totalQueries);
@@ -1651,7 +1684,9 @@ async function loadDashboard(){
     renderChart();
     renderTopList('top-blocked', d.topBlocked||[], true);
     renderTopList('top-queried', d.topQueried||[], false);
-    renderDevices(d.topClients);
+    $('devices-warning').classList.add('hidden');
+    if(clients) renderDevices(clients);
+    else $('devices-grid').textContent = 'Ranking indisponível.';
     updateGuideIps();
   }catch(e){
     if(request!==gState.dashRequest) return;
@@ -1666,8 +1701,18 @@ async function loadDashboard(){
     $('prot-menu').classList.add('hidden');
     $('hero-pills').textContent = '';
     ['prot-btn-lbl','sb-doh-badge','sys-uptime'].forEach(id=>$(id).textContent = 'Indisponível');
-    if(!gState.dashData) ['k-total','k-ret','k-blocked','k-pct','k-lat','k-cache','k-hashes','k-ratio'].forEach(id=>$(id).textContent = '-');
-    $('devices-grid').textContent = 'Não foi possível atualizar os IPs. Tente novamente.';
+    if(!gState.dashData) clearDashboardNumbers();
+    closeDeviceModal();
+    const grid = $('devices-grid');
+    const warning = $('devices-warning');
+    warning.classList.remove('hidden');
+    if(grid.querySelector('.dev-card')){
+      warning.textContent = 'Dados desatualizados. Última leitura do ranking, apenas para consulta.';
+      grid.querySelectorAll('button').forEach(btn=>btn.disabled=true);
+    } else {
+      grid.textContent = '';
+      warning.textContent = 'Falha ao ler o ranking da placa. Tentando novamente.';
+    }
   }finally{
     clearTimeout(timeout);
     if(request===gState.dashRequest) gState.dashRequest=null;
@@ -1853,6 +1898,7 @@ function renderCatalogItems(){
 
 // ==================== CUSTOM MODALS ====================
 function openDeviceModal(ip, name, icon){
+  if(!gState.ip) return;
   gState.modalDevIp = ip; gState.modalDevIcon = icon||0;
   $('md-ip-sub').textContent = 'Endereço IP: ' + ip;
   $('md-name').value = name || '';
@@ -1860,12 +1906,16 @@ function openDeviceModal(ip, name, icon){
   $('modal-device').classList.remove('hidden');
   setTimeout(()=>$('md-name').focus(), 50);
 }
-function closeDeviceModal(){ $('modal-device').classList.add('hidden'); }
+function closeDeviceModal(){
+  $('modal-device').classList.add('hidden');
+  $('md-name').value = $('md-ip-sub').textContent = gState.modalDevIp = '';
+}
 function renderIconPicker(){
   $('md-icons').innerHTML = DEV_ICONS.map(ic=>`<button type="button" class="ipick ${ic.id===gState.modalDevIcon?'active':''}" onclick="pickDevIcon(${ic.id})">${ic.svg}<span>${ic.label}</span></button>`).join('');
 }
 function pickDevIcon(id){ gState.modalDevIcon = id; renderIconPicker(); }
 async function saveDeviceModal(){
+  if(!gState.ip || !gState.modalDevIp) return;
   const nm = $('md-name').value.trim();
   const r = await api('/api/clients/rename',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`ip=${encodeURIComponent(gState.modalDevIp)}&name=${encodeURIComponent(nm)}&icon=${gState.modalDevIcon}`});
   if(r.ok){ closeDeviceModal(); toast('Dispositivo atualizado!'); loadDashboard(); if(gState.currentTab==='querylog') loadQueryLog(); }
@@ -2325,6 +2375,11 @@ async function resetStats(){ await api('/api/system/reset-stats',{method:'POST'}
 async function rebootDevice(){ await api('/api/system/reboot',{method:'POST'}); toast('Reiniciando DáUmBlock...'); }
 async function factoryReset(){ await api('/api/system/factory-reset',{method:'POST'}); toast('Reset de fábrica concluído!'); }
 
+function guideNeedsIp(){ return gState.currentTab==='settings' && gState.cfgSub==='guide' && !gState.ip; }
+function refreshGuide(){
+  updateGuideIps();
+  if(guideNeedsIp() && !gState.dashRequest) loadDashboard();
+}
 function updateGuideIps(){
   const ip = gState.ip || '-';
   const url = gState.ip ? 'http://'+ip+'/' : '-';
