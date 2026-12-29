@@ -228,20 +228,49 @@ Com a placa ligada, segure <kbd>BOOT</kbd> (`GPIO 0` no ESP32/S2/S3, `GPIO 9` no
 
 ## Compilar do código-fonte
 
+O [pacote de placas da Espressif](https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html) inclui o compilador e todas as bibliotecas Arduino usadas pelo sketch. No Linux e no macOS, confira se `bash` e `python3` estão no `PATH`. A compilação usa o Python 3 para gerar a tabela de partições.
+
 <details>
 <summary><strong>Instruções para Arduino IDE (sem bibliotecas externas)</strong></summary>
 
-Apenas o pacote oficial de placas **esp32 by Espressif Systems** é necessário.
+Instale **esp32 by Espressif Systems** no Gerenciador de Placas.
 
-1. Abra `AdBlock.ino` na **Arduino IDE** (a pasta do sketch precisa se chamar `AdBlock`).
+1. Coloque `AdBlock.ino`, os arquivos `.h` e `partitions.csv` juntos em uma pasta chamada `AdBlock`. Abra `AdBlock.ino` na **Arduino IDE**.
 2. Em **Ferramentas (Tools)**, configure:
    - **Board:** seu modelo (`ESP32 Dev Module`, `ESP32C3 Dev Module`, `ESP32S2 Dev Module`, `ESP32S3 Dev Module` ou `ESP32C6 Dev Module`)
    - **USB CDC On Boot:** `Enabled` *(para chips com USB nativo: C3, S2, S3, C6)*
    - **Flash Mode:** `DIO`
    - **Flash Size:** `4MB (32Mb)` *(ou maior)*
-   - **Partition Scheme:** **`No OTA (2MB APP/2MB SPIFFS)`** *(obrigatório)*
+   - **Partition Scheme:** `Custom` (o Arduino-ESP32 4.0.0 usa o arquivo [partitions.csv](partitions.csv) do sketch)
 3. Clique em **Upload**.
 
-Para recompilar os binários dos 5 chips para o GitHub Pages após alterar o código, execute `build-web-installer.bat` no Windows.
+</details>
+
+<details>
+<summary><strong>Arduino CLI no Linux e macOS (ESP32-C3)</strong></summary>
+
+Instale o [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/) e confira a versão com `arduino-cli version`. Este exemplo usa o CLI 1.6.1 e o Arduino-ESP32 4.0.0.
+
+Execute os comandos na raiz do repositório. As três primeiras linhas instalam o pacote de placas. Pule essas linhas se `arduino-cli core list` já mostrar `esp32:esp32` 4.0.0.
+
+```sh
+index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core update-index --additional-urls "$index"
+arduino-cli core install esp32:esp32@4.0.0 --additional-urls "$index"
+
+build_dir=$(mktemp -d)
+mkdir "$build_dir/AdBlock"
+cp AdBlock.ino *.h partitions.csv "$build_dir/AdBlock/"
+arduino-cli compile \
+  --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=custom \
+  --output-dir "$build_dir/out" "$build_dir/AdBlock"
+ls "$build_dir/out/AdBlock.ino.bin"
+```
+
+A pasta temporária `AdBlock` tem o mesmo nome do sketch. O último comando mostra o caminho do binário da aplicação. A compilação dispensa a placa conectada e não grava o firmware.
+
+Confira se `AdBlock.ino.bin` cabe nos **1.638.400 bytes** de cada partição de aplicação em [partitions.csv](partitions.csv). Com `Custom`, o CLI pode indicar um limite maior.
+
+Para outro modelo, copie o valor completo de `--fqbn` da linha `call :build_target` correspondente em [build-web-installer.bat](build-web-installer.bat). No Windows, o script usa o CLI incluído na Arduino IDE 2.x e substitui os cinco conjuntos de binários em `docs/firmware/`.
 
 </details>

@@ -228,20 +228,49 @@ While the board is powered on, hold <kbd>BOOT</kbd> (`GPIO 0` on ESP32/S2/S3, `G
 
 ## Building from source
 
+The [Espressif board package](https://docs.espressif.com/projects/arduino-esp32/en/latest/installing.html) includes the compiler and all Arduino libraries this sketch needs. On Linux and macOS, make sure `bash` and `python3` are on your `PATH`. The build uses Python 3 to generate the partition table.
+
 <details>
 <summary><strong>Arduino IDE instructions (no external libraries required)</strong></summary>
 
-Only the official **esp32 by Espressif Systems** board package is needed.
+Install **esp32 by Espressif Systems** in Boards Manager.
 
-1. Open `AdBlock.ino` in **Arduino IDE** (the sketch folder must be named `AdBlock`).
+1. Put `AdBlock.ino`, the `.h` files and `partitions.csv` together in a folder named `AdBlock`. Open `AdBlock.ino` in **Arduino IDE**.
 2. Under **Tools**, configure:
    - **Board:** your target (`ESP32 Dev Module`, `ESP32C3 Dev Module`, `ESP32S2 Dev Module`, `ESP32S3 Dev Module`, or `ESP32C6 Dev Module`)
    - **USB CDC On Boot:** `Enabled` *(for native-USB chips: C3, S2, S3, C6)*
    - **Flash Mode:** `DIO`
    - **Flash Size:** `4MB (32Mb)` *(or larger)*
-   - **Partition Scheme:** **`No OTA (2MB APP/2MB SPIFFS)`** *(required)*
+   - **Partition Scheme:** `Custom` (Arduino-ESP32 4.0.0 uses the sketch's [partitions.csv](partitions.csv))
 3. Click **Upload**.
 
-To rebuild all 5 chip binaries for GitHub Pages after code changes, run `build-web-installer.bat` on Windows.
+</details>
+
+<details>
+<summary><strong>Arduino CLI on Linux and macOS (ESP32-C3)</strong></summary>
+
+Install [Arduino CLI](https://docs.arduino.cc/arduino-cli/installation/) and check `arduino-cli version`. This example uses CLI 1.6.1 and Arduino-ESP32 4.0.0.
+
+Run these commands from the repository root. The first three lines install the board package. Skip them if `arduino-cli core list` already shows `esp32:esp32` 4.0.0.
+
+```sh
+index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core update-index --additional-urls "$index"
+arduino-cli core install esp32:esp32@4.0.0 --additional-urls "$index"
+
+build_dir=$(mktemp -d)
+mkdir "$build_dir/AdBlock"
+cp AdBlock.ino *.h partitions.csv "$build_dir/AdBlock/"
+arduino-cli compile \
+  --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio,PartitionScheme=custom \
+  --output-dir "$build_dir/out" "$build_dir/AdBlock"
+ls "$build_dir/out/AdBlock.ino.bin"
+```
+
+The temporary `AdBlock` directory matches the sketch name. The last command prints the path to the application binary. You can build with the board unplugged.
+
+Check the size of `AdBlock.ino.bin` against the **1,638,400 bytes** available in each application slot in [partitions.csv](partitions.csv). With `Custom`, the CLI can report a higher limit.
+
+For another board, copy its full `--fqbn` value from the corresponding `call :build_target` line in [build-web-installer.bat](build-web-installer.bat). On Windows, the script uses the CLI bundled with Arduino IDE 2.x and replaces the five sets of binaries in `docs/firmware/`.
 
 </details>
