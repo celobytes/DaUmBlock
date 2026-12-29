@@ -520,11 +520,26 @@ inline void handleGetLists() {
   gWebServer.send(200, "application/json", out);
 }
 
+inline int requestedListIndex() {
+  const String raw = gWebServer.arg("idx");
+  const int idx = raw.toInt();
+  if (idx < 0 || idx >= gConfig.listCount || raw != String(idx)) {
+    sendJsonErr(400, "Indice invalido");
+    return -1;
+  }
+  // A second tab can shift indices. Older clients only send idx.
+  if (gWebServer.hasArg("expectedUrl") && gWebServer.arg("expectedUrl") != gConfig.lists[idx].url) {
+    sendJsonErr(409, "As listas mudaram. Confira a seleção novamente.");
+    return -1;
+  }
+  return idx;
+}
+
 inline void handleListToggle() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
+  const int idx = requestedListIndex();
+  if (idx < 0) return;
   bool en = (gWebServer.arg("enabled") == "1");
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
   gConfig.lists[idx].enabled = en;
   if (!en) {
     gConfig.lists[idx].domainCount = 0;
@@ -570,8 +585,8 @@ inline void handleListAdd() {
 
 inline void handleListDelete() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
+  const int idx = requestedListIndex();
+  if (idx < 0) return;
   for (int i = idx; i < gConfig.listCount - 1; i++) {
     gConfig.lists[i] = gConfig.lists[i + 1];
     gListLastStatus[i] = gListLastStatus[i + 1];
