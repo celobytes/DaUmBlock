@@ -220,30 +220,82 @@ inline void handleWifiScan() {
   gWebServer.send(200, "application/json", out);
 }
 
+// Validate the whole request before changing Wi-Fi or saving any fields.
+struct NetworkIpSettings {
+  bool useStatic;
+  uint8_t ip[4], gateway[4], subnet[4];
+
+  static bool readAddress(const char *key, uint8_t out[4]) {
+    String value = gWebServer.arg(key);
+    value.trim();
+    return value.length() > 0 && value.length() == strlen(value.c_str()) &&
+           parseIpv4Strict(value.c_str(), out);
+  }
+
+  static uint32_t asNumber(const uint8_t bytes[4]) {
+    return (uint32_t(bytes[0]) << 24) | (uint32_t(bytes[1]) << 16) |
+           (uint32_t(bytes[2]) << 8) | bytes[3];
+  }
+
+  static bool isHost(uint32_t address, uint32_t hostMask) {
+    const uint8_t first = address >> 24;
+    const uint32_t host = address & hostMask;
+    return first != 0 && first != 127 && first < 224 && host != 0 && host != hostMask;
+  }
+
+  const char *parseRequest() {
+    useStatic = (gWebServer.arg("useStatic") == "1");
+    if (!useStatic) return nullptr;
+
+    if (!readAddress("ip", ip) || !readAddress("gw", gateway) || !readAddress("sn", subnet))
+      return "Informe IP, gateway e máscara em formato IPv4.";
+
+    const uint32_t mask = asNumber(subnet);
+    const uint32_t hostMask = ~mask;
+    // A LAN needs contiguous mask bits and room for the ESP32 and its router.
+    if (mask == 0 || hostMask < 3 || (hostMask & (hostMask + 1)) != 0)
+      return "Máscara inválida. Use uma máscara contínua de /1 a /30.";
+
+    const uint32_t addr = asNumber(ip), gw = asNumber(gateway);
+    if (!isHost(addr, hostMask) || !isHost(gw, hostMask))
+      return "IP ou gateway reservado para rede, broadcast ou uso especial.";
+    if (addr == gw) return "O IP do DáUmBlock deve ser diferente do IP do roteador.";
+    if ((addr & mask) != (gw & mask)) return "O IP e o gateway devem estar na mesma sub-rede.";
+
+    return nullptr;
+  }
+
+  void applyToConfig() const {
+    gConfig.useStaticIp = useStatic;
+    if (!useStatic) return;
+    formatIpv4(ip, gConfig.staticIp, sizeof(gConfig.staticIp));
+    formatIpv4(gateway, gConfig.gateway, sizeof(gConfig.gateway));
+    formatIpv4(subnet, gConfig.subnet, sizeof(gConfig.subnet));
+  }
+};
+
 inline void handleSetupWifi() {
   if (!requireAuth(true)) return;
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
-
   ssid.trim();
   if (ssid.length() == 0 || ssid.length() > 32) { sendJsonErr(400, "SSID invalido"); return; }
+
+  NetworkIpSettings network;
+  const char *error = network.parseRequest();
+  if (error) { sendJsonErr(400, error); return; }
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
   WiFi.disconnect(false);
   delay(100);
 
-  if (useStatic) {
-    IPAddress sip, sgw, ssn, dns1(1, 1, 1, 1);
-    if (!sip.fromString(ipS) || !sgw.fromString(gwS) || !ssn.fromString(snS)) {
-      sendJsonErr(400, "IP Estatico, Gateway ou Mascara invalidos");
+  if (network.useStatic) {
+    if (!WiFi.config(IPAddress(network.ip), IPAddress(network.gateway),
+                     IPAddress(network.subnet), IPAddress(1, 1, 1, 1))) {
+      sendJsonErr(500, "Não foi possível aplicar o IP fixo.");
       return;
     }
-    WiFi.config(sip, sgw, ssn, dns1);
   } else {
     WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
   }
@@ -265,12 +317,7 @@ inline void handleSetupWifi() {
 
   safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
-  gConfig.useStaticIp = useStatic;
-  if (useStatic) {
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  network.applyToConfig();
   gConfig.wifiConfigured = true;
   saveConfig();
 
@@ -874,12 +921,7 @@ inline void handleSaveNetworkSettings() {
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
   String host = gWebServer.arg("host");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
-
-  ssid.trim(); host.trim(); ipS.trim(); gwS.trim(); snS.trim();
+  ssid.trim(); host.trim();
 
   if (host.length() > 0) {
     if (host.length() > 30) {
@@ -895,21 +937,14 @@ inline void handleSaveNetworkSettings() {
     }
   }
 
-  if (useStatic) {
-    IPAddress tmpIp, tmpGw, tmpSn;
-    if (!tmpIp.fromString(ipS) || !tmpGw.fromString(gwS) || !tmpSn.fromString(snS)) {
-      sendJsonErr(400, "IP estatico, Gateway ou Mascara invalidos");
-      return;
-    }
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  NetworkIpSettings network;
+  const char *error = network.parseRequest();
+  if (error) { sendJsonErr(400, error); return; }
 
   if (ssid.length() > 0) safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   if (pass.length() > 0) safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
   if (host.length() > 0) safeStrCopy(gConfig.hostname, host.c_str(), sizeof(gConfig.hostname));
-  gConfig.useStaticIp = useStatic;
+  network.applyToConfig();
   gConfig.wifiConfigured = true;
   saveConfig();
   gStats.saveToFlash();
