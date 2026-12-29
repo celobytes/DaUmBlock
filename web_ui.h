@@ -481,7 +481,7 @@ details.adv[open] summary{margin-bottom:12px}
         <span class="badge b-green">Copiar</span>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px">
-        <span id="sb-doh-badge" class="badge b-ok">DoH Privado</span>
+        <span id="sb-doh-badge" class="badge b-ok">...</span>
         <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
       </div>
     </div>
@@ -506,17 +506,18 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="hero-left">
             <div class="hero-shield"><span class="logo-mark-slot"></span></div>
             <div>
-              <div class="hero-title"><span class="pulse-dot"></span><span id="hero-title">Sua casa está protegida</span></div>
-              <div class="hero-sub" id="hero-sub">Carregando resumo da sua rede...</div>
+              <div class="hero-title"><span class="pulse-dot"></span><span id="hero-title">Verificando filtro...</span></div>
+              <div class="hero-sub" id="hero-sub">Aguardando dados da placa.</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" id="hero-pills"></div>
             </div>
           </div>
-          <div class="hero-actions">
+          <div class="hero-actions" id="hero-actions">
+            <button type="button" id="hero-guide" class="btn btn-outline btn-sm hidden" onclick="switchTab('settings'); setCfgSub('guide')">Como configurar o DNS</button>
             <button class="btn btn-outline btn-sm" onclick="copyDnsIp()">Copiar IP DNS</button>
             <div class="prot-wrap">
               <button type="button" id="prot-btn" class="prot-btn" onclick="toggleProtMenu(event)">
                 <span class="pdot"></span>
-                <span id="prot-btn-lbl">Proteção Ativa</span>
+                <span id="prot-btn-lbl">Carregando...</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <div id="prot-menu" class="prot-menu hidden">
@@ -536,7 +537,7 @@ details.adv[open] summary{margin-bottom:12px}
             <div class="kpi-sub" id="k-ret">Retenção: 30 dias</div>
           </div>
           <div class="card kpi">
-            <div class="kpi-top"><span class="kpi-label">Anúncios Bloqueados</span><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span></div>
+            <div class="kpi-top"><span class="kpi-label">Consultas bloqueadas</span><span class="kpi-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span></div>
             <div class="kpi-val tnum" id="k-blocked"><span class="sk"></span></div>
             <div class="kpi-sub"><span class="badge b-red tnum" id="k-pct">0%</span> de bloqueio</div>
             <div class="kpi-mini-bar"><div class="kpi-mini-fill" id="k-pct-bar" style="width:0%"></div></div>
@@ -556,8 +557,8 @@ details.adv[open] summary{margin-bottom:12px}
         <div class="card">
           <div class="card-head">
             <div>
-              <div class="card-title">Atividade DNS da Casa</div>
-              <div class="card-sub"><span style="color:var(--primary-light);font-weight:700">&#9679;</span> Permitidas &nbsp;&bull;&nbsp; <span style="color:var(--danger);font-weight:700">&#9679;</span> Anúncios, rastreadores e bloqueios</div>
+              <div class="card-title">Atividade DNS na placa</div>
+              <div class="card-sub"><span style="color:var(--primary-light);font-weight:700">&#9679;</span> Permitidas &nbsp;&bull;&nbsp; <span style="color:var(--danger);font-weight:700">&#9679;</span> Bloqueadas</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <div class="subtabs">
@@ -859,8 +860,8 @@ details.adv[open] summary{margin-bottom:12px}
       <section id="tab-devices" class="hidden tab-anim">
         <div class="page-head">
           <div>
-            <div class="page-title">Dispositivos da Casa</div>
-            <div class="page-sub">Aparelhos protegidos pelo DáUmBlock — nomes detectados automaticamente na rede ou editados por você</div>
+            <div class="page-title">Dispositivos por IP</div>
+            <div class="page-sub">Ranking estimado de até 10 IPs por consultas DNS desde a última inicialização da placa ou limpeza das estatísticas. Um roteador pode representar vários aparelhos.</div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="loadDashboard()">Atualizar</button>
         </div>
@@ -1102,8 +1103,8 @@ details.adv[open] summary{margin-bottom:12px}
             <button class="btn btn-primary btn-sm" onclick="copyDnsIp()">Copiar IP: <span id="gd-ip-badge">...</span></button>
           </div>
           <div class="guide-step">
-            <h4>1. No Roteador (Recomendado — Protege toda a casa + PC no cabo de rede)</h4>
-            <p style="font-size:13.5px">Abra o painel do roteador &rarr; vá em <strong>DHCP / LAN / DNS</strong> &rarr; coloque <span class="code-pill gd-ip"></span> como <strong>DNS Primário</strong> e deixe o Secundário vazio (ou igual). Todos os aparelhos da casa passarão pelo DáUmBlock automaticamente!</p>
+            <h4>1. No roteador (Wi-Fi e cabo de rede)</h4>
+            <p style="font-size:13.5px">Abra o painel do roteador &rarr; vá em <strong>DHCP / LAN / DNS</strong> &rarr; coloque <span class="code-pill gd-ip"></span> como <strong>DNS primário</strong>. Se for o único DNS e a placa ficar indisponível, a navegação pode parar. Outros servidores DNS, inclusive via IPv6, podem receber consultas que não passam pela placa nem aparecem no painel.</p>
           </div>
           <div class="guide-step">
             <h4>2. Windows 10 / 11 (PC com Cabo de Rede ou Wi-Fi)</h4>
@@ -1296,7 +1297,7 @@ const FALLBACK_CATALOG = [
 
 let gState = {
   ip:'', hostname:'daumblock',
-  dashData:null, chartMode:'24h',
+  dashData:null, dashRequest:null, chartMode:'24h',
   queryLog:[], blockedLog:[], logView:'all',
   rulesData:null, appFilter:'all',
   currentTab:'dashboard', cfgSub:'dns',
@@ -1357,7 +1358,8 @@ function toggleProtMenu(ev){
 document.addEventListener('click', ()=>{ const m=$('prot-menu'); if(m) m.classList.add('hidden'); });
 
 function copyDnsIp(){
-  const ip = gState.ip || '192.168.1.53';
+  const ip = gState.ip;
+  if(!ip) return toast('IP da placa indisponível.');
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(ip).then(()=>toast('IP DNS copiado: '+ip)).catch(()=>fallbackCopy(ip));
   } else fallbackCopy(ip);
@@ -1551,12 +1553,17 @@ function setDonut(ringId, pctId, pct){
 
 // ==================== DASHBOARD & DEVICES ====================
 async function loadDashboard(){
+  if(gState.dashRequest) gState.dashRequest.abort();
+  const request = gState.dashRequest = new AbortController();
+  const timeout = setTimeout(()=>request.abort(), 5000);
   try{
-    const d = await api('/api/dashboard');
+    const d = await api('/api/dashboard',{signal:request.signal});
+    if(request!==gState.dashRequest) return;
+    if(!d || !d.ip || d.ip==='0.0.0.0' || typeof d.protectionActive!=='boolean' || !Array.isArray(d.topClients)
+       || !Number.isFinite(d.totalQueries) || !Number.isFinite(d.blockedQueries)) throw new Error('dashboard');
     gState.dashData = d;
     gState.ip = d.ip; gState.hostname = d.hostname;
-    $('sb-ip').textContent = d.ip;
-    $('mb-ip').textContent = d.ip;
+    $('hero-actions').classList.remove('hidden');
 
     const mode = d.protectionMode || 'on';
     const pb = $('prot-btn');
@@ -1573,7 +1580,8 @@ async function loadDashboard(){
 
     const hc = $('hero-card');
     hc.classList.remove('paused','off');
-    const devCnt = (d.topClients||[]).length;
+    const waiting = d.protectionActive && (!d.totalQueries || !d.topClients.length);
+    $('hero-guide').classList.toggle('hidden', !waiting);
     if(!d.protectionActive){
       if(d.protectionMode === 'off'){
         hc.classList.add('off');
@@ -1585,9 +1593,14 @@ async function loadDashboard(){
         $('hero-title').textContent = `Filtro pausado (${mins} min restantes)`;
         $('hero-sub').textContent = 'Sua internet continua funcionando normalmente — o bloqueio volta sozinho ao fim do tempo';
       }
+    } else if(waiting){
+      $('hero-title').textContent = 'Aguardando consultas';
+      $('hero-sub').textContent = d.totalQueries
+        ? 'Filtro ativo. Os totais abaixo são anteriores à reinicialização da placa.'
+        : 'Filtro ativo. Configure o roteador ou o aparelho para usar o DNS da placa.';
     } else {
-      $('hero-title').textContent = 'Sua casa está protegida';
-      $('hero-sub').textContent = `${fmtNum(d.blockedQueries)} anúncios e ameaças bloqueados em ${devCnt} ${devCnt===1?'dispositivo':'dispositivos'} ativos`;
+      $('hero-title').textContent = 'Filtro ativo';
+      $('hero-sub').textContent = `${fmtNum(d.blockedQueries)} ${d.blockedQueries===1?'consulta bloqueada':'consultas bloqueadas'} pela placa.`;
     }
 
     let pills = `<span class="badge ${isDoh?'b-ok':'b-warn'}">${isDoh?'DoH Criptografado':'Modo DNS UDP'}</span>`;
@@ -1638,9 +1651,27 @@ async function loadDashboard(){
     renderChart();
     renderTopList('top-blocked', d.topBlocked||[], true);
     renderTopList('top-queried', d.topQueried||[], false);
-    renderDevices(d.topClients||[]);
+    renderDevices(d.topClients);
     updateGuideIps();
-  }catch(e){}
+  }catch(e){
+    if(request!==gState.dashRequest) return;
+    gState.ip = '';
+    updateGuideIps();
+    updateLocalDnsIpSuggestions([]);
+    $('hero-card').classList.remove('paused');
+    $('hero-card').classList.add('off');
+    $('hero-title').textContent = 'Falha ao ler a placa';
+    $('hero-sub').textContent = gState.dashData ? 'Dados da última leitura. Tentando novamente.' : 'Sem dados. Tentando novamente.';
+    $('hero-actions').classList.add('hidden');
+    $('prot-menu').classList.add('hidden');
+    $('hero-pills').textContent = '';
+    ['prot-btn-lbl','sb-doh-badge','sys-uptime'].forEach(id=>$(id).textContent = 'Indisponível');
+    if(!gState.dashData) ['k-total','k-ret','k-blocked','k-pct','k-lat','k-cache','k-hashes','k-ratio'].forEach(id=>$(id).textContent = '-');
+    $('devices-grid').textContent = 'Não foi possível atualizar os IPs. Tente novamente.';
+  }finally{
+    clearTimeout(timeout);
+    if(request===gState.dashRequest) gState.dashRequest=null;
+  }
 }
 
 function setChartMode(m){
@@ -1714,7 +1745,7 @@ function renderDevices(arr){
   const grid = $('devices-grid');
   grid.innerHTML = '';
   if(!arr.length){
-    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1">${ICONS.devices}<div>Nenhum aparelho enviou consultas DNS ainda.<br>Aponte o DNS do roteador ou do seu celular/PC para <strong>${esc(gState.ip)}</strong>.</div></div>`;
+    grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1">${ICONS.devices}<div>Nenhum IP no ranking até agora.<br>Aponte o DNS do roteador ou do seu celular/PC para <strong>${esc(gState.ip)}</strong>.</div></div>`;
     return;
   }
   arr.forEach(c=>{
@@ -1733,8 +1764,8 @@ function renderDevices(arr){
       <button class="btn btn-outline btn-sm">Editar</button>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:12.5px" class="tnum">
-      <span><strong>${fmtNum(c.count)}</strong> consultas</span>
-      <span style="color:var(--danger)"><strong>${fmtNum(c.blocked)}</strong> bloqueados (${pct}%)</span>
+      <span><strong>${fmtNum(c.count)}</strong> ${c.count===1?'consulta':'consultas'}</span>
+      <span style="color:var(--danger)"><strong>${fmtNum(c.blocked)}</strong> ${c.blocked===1?'bloqueada':'bloqueadas'} (${pct}%)</span>
     </div>
     <div class="rank-track"><div class="rank-fill red" style="width:${Math.min(100,Math.round(Number(pct)))}%"></div></div>`;
     card.querySelector('button').onclick = ()=>openDeviceModal(c.ip, c.name||'', c.icon||0);
@@ -2132,7 +2163,7 @@ async function loadLocalDns(){
     gState.localDnsMax = d.max || 64;
     if($('ldns-count')) $('ldns-count').textContent = `${gState.localDns.length} / ${gState.localDnsMax}`;
     if($('ldns-auto-host')) $('ldns-auto-host').textContent = (gState.hostname||'daumblock')+'.local';
-    if($('ldns-auto-ip')) $('ldns-auto-ip').textContent = gState.ip || '192.168.1.53';
+    if($('ldns-auto-ip')) $('ldns-auto-ip').textContent = gState.ip || '-';
     renderLocalDns();
   }catch(e){}
 }
@@ -2295,10 +2326,10 @@ async function rebootDevice(){ await api('/api/system/reboot',{method:'POST'}); 
 async function factoryReset(){ await api('/api/system/factory-reset',{method:'POST'}); toast('Reset de fábrica concluído!'); }
 
 function updateGuideIps(){
-  const ip = gState.ip || '192.168.1.53';
-  const url = 'http://'+ip+'/';
-  const mdns = 'http://'+(gState.hostname||'daumblock')+'.local';
-  if($('gd-ip-badge')) $('gd-ip-badge').textContent = ip;
+  const ip = gState.ip || '-';
+  const url = gState.ip ? 'http://'+ip+'/' : '-';
+  const mdns = gState.ip ? 'http://'+(gState.hostname||'daumblock')+'.local' : '-';
+  ['sb-ip','mb-ip','gd-ip-badge','ldns-auto-ip'].forEach(id=>$(id).textContent = ip);
   document.querySelectorAll('.gd-ip').forEach(el=>el.textContent = ip);
   document.querySelectorAll('.gd-url').forEach(el=>el.textContent = url);
   document.querySelectorAll('.gd-mdns').forEach(el=>el.textContent = mdns);
