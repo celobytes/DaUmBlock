@@ -418,7 +418,8 @@ td .btn,.cat-item .btn{flex-shrink:0}
 .meter strong{display:block;font-size:clamp(20px,1.9vw,28px);font-weight:550;letter-spacing:-.04em;color:var(--text)}
 .bar-col:is(:hover,:focus){background:var(--primary-soft)}
 .bar-col:is(:hover,:focus) .bar-tip{opacity:1}
-.chart-box:has(.bar-col:hover) .bar-col:focus:not(:hover) .bar-tip{opacity:0}
+.chart-box:has(.bar-col:focus-visible) .bar-col:hover:not(:focus) .bar-tip,
+.chart-box:has(.bar-col:hover) .bar-col:focus:not(:focus-visible,:hover) .bar-tip{opacity:0}
 @media(max-width:1080px){
   .overview{grid-template-columns:minmax(0,1.2fr) minmax(236px,1fr)}
   .overview>.card{padding-inline:16px}
