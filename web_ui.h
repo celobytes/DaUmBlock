@@ -1990,9 +1990,9 @@ function renderLists(d){
       <td><span class="badge b-muted tnum">${l.count ? fmtNum(l.count) : '-'}</span></td>
       <td>${st}</td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
-    tr.querySelector('input').onchange = (ev)=>tr.isConnected && toggleList(i, ev.target.checked, l.url);
+    tr.querySelector('input').onchange = (ev)=>tr.isConnected && toggleList(i, ev.target.checked, l.url, d.revision);
     tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>{
-      if(tr.isConnected) deleteList(i, l.url);
+      if(tr.isConnected) deleteList(i, l.url, d.revision);
       else toast('As listas mudaram. Confira a seleção novamente.');
     });
     tb.appendChild(tr);
@@ -2025,8 +2025,8 @@ async function saveListChange(action, body){
   }
   return false;
 }
-async function toggleList(idx, en, url){
-  if(await saveListChange('toggle', `idx=${idx}&enabled=${en?1:0}&expectedUrl=${encodeURIComponent(url)}`)) toast('Seleção salva');
+async function toggleList(idx, en, url, revision){
+  if(await saveListChange('toggle', `idx=${idx}&enabled=${en?1:0}&revision=${revision}&expectedUrl=${encodeURIComponent(url)}`)) toast('Seleção salva');
 }
 async function addBlocklist(){
   const name=$('nl-name').value.trim(), url=$('nl-url').value.trim();
@@ -2035,8 +2035,8 @@ async function addBlocklist(){
     $('nl-name').value=''; $('nl-url').value=''; toast('Lista adicionada!');
   }
 }
-async function deleteList(idx, url){
-  if(await saveListChange('delete', `idx=${idx}&expectedUrl=${encodeURIComponent(url)}`)) toast('Lista removida');
+async function deleteList(idx, url, revision){
+  if(await saveListChange('delete', `idx=${idx}&revision=${revision}&expectedUrl=${encodeURIComponent(url)}`)) toast('Lista removida');
 }
 async function saveSyncSchedule(){
   if(await saveListChange('schedule', 'mode='+$('sync-schedule').value)) toast('Agendamento salvo');

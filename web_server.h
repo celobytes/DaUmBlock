@@ -493,6 +493,9 @@ inline void handleQueryLog() {
   gWebServer.send(200, "application/json", out);
 }
 
+// A position is only valid for the version of the list table the user saw.
+static uint32_t gListRevision = 0;
+
 inline void handleGetLists() {
   if (!requireAuth()) return;
   addSecurityHeaders();
@@ -507,6 +510,7 @@ inline void handleGetLists() {
         ",\"fsTotal\":" + String(total) +
         ",\"fsFree\":" + String(freeB) +
         ",\"autoUpdateMode\":" + String(gConfig.autoUpdateMode) +
+        ",\"revision\":" + String(gListRevision) +
         ",\"lists\":[";
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     if (i > 0) out += ",";
@@ -528,7 +532,8 @@ inline int requestedListIndex() {
     return -1;
   }
   // A second tab can shift indices. Older clients only send idx.
-  if (gWebServer.hasArg("expectedUrl") && gWebServer.arg("expectedUrl") != gConfig.lists[idx].url) {
+  if ((gWebServer.hasArg("revision") && gWebServer.arg("revision") != String(gListRevision)) ||
+      (gWebServer.hasArg("expectedUrl") && gWebServer.arg("expectedUrl") != gConfig.lists[idx].url)) {
     sendJsonErr(409, "As listas mudaram. Confira a seleção novamente.");
     return -1;
   }
@@ -557,6 +562,10 @@ inline void handleListAdd() {
   String name = gWebServer.arg("name");
   String url  = gWebServer.arg("url");
   name.trim(); url.trim();
+  if (url.length() >= sizeof(gConfig.lists[0].url) || url.length() != strlen(url.c_str())) {
+    sendJsonErr(400, "A URL da lista é inválida ou longa demais (máximo de 191 bytes).");
+    return;
+  }
   if (name.length() == 0 || !isSafePublicUrl(url.c_str(), false)) {
     sendJsonErr(400, "URL invalida ou bloqueada por seguranca (use URL publica https://)");
     return;
@@ -578,6 +587,7 @@ inline void handleListAdd() {
   dst.domainCount = 0;
   dst.lastUpdated = 0;
   gListLastStatus[gConfig.listCount - 1] = 0;
+  ++gListRevision;
   saveConfig();
   gHashEngine.requestBackgroundSync(false); // Incremental: downloads ONLY this new list!
   sendJsonOk();
@@ -592,6 +602,7 @@ inline void handleListDelete() {
     gListLastStatus[i] = gListLastStatus[i + 1];
   }
   gConfig.listCount--;
+  ++gListRevision;
   saveConfig();
   gHashEngine.requestBackgroundSync(true); // Full rebuild to remove deleted list hashes
   sendJsonOk();
