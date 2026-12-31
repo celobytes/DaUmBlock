@@ -759,7 +759,8 @@ details.adv[open] summary{margin-bottom:12px}
           <div class="card-head">
             <div>
               <div class="card-title">Listas de Bloqueio</div>
-              <div class="card-sub">AdGuard DNS Filter + Malware ativados por padrão. As atualizações acontecem automaticamente em segundo plano.</div>
+              <div class="card-sub">Vêm ativadas três listas compactas que cabem inteiras na placa (malware + anúncios). As atualizações acontecem automaticamente em segundo plano.</div>
+              <div id="lists-overflow" class="card-sub hidden" style="color:var(--danger);margin-top:6px"></div>
             </div>
             <button class="btn btn-primary btn-sm" onclick="openAdguardCatalog()">+ Buscar Mais Listas</button>
           </div>
@@ -2037,6 +2038,12 @@ async function loadLists(){
   $('hl-size').textContent = `${fmtBytes(hb)} (original ~${fmtBytes(d.estRawBytes||0)})`;
   $('hl-flash').textContent = `${fmtBytes(d.fsFree)} livres de ${fmtBytes(d.fsTotal)}`;
   $('sync-schedule').value = String(d.autoUpdateMode||0);
+  // Say it plainly when the enabled lists are bigger than the device can store.
+  const ov = $('lists-overflow');
+  if((d.overCapacity||0) > 0){
+    ov.textContent = `As listas ativas não cabem inteiras: ${fmtNum(d.overCapacity)} domínios ficaram de fora (a placa guarda até ${fmtNum(d.capacity)}). Desative uma lista grande ou troque por uma menor.`;
+    ov.classList.remove('hidden');
+  } else ov.classList.add('hidden');
 
   const tb = $('lists-body'); tb.innerHTML = '';
   (d.lists||[]).forEach((l,i)=>{

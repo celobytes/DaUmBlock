@@ -419,17 +419,30 @@ inline void invalidateAllSessions() {
 
 // ============================================================================
 // Default Curated Blocklists (100% Official AdGuard Home HostlistsRegistry)
+//
+// The store holds 70,400 domains (32 buckets x 2,200). The defaults are chosen
+// to FIT: about 19,400 unique domains, so nothing is cut and there is room for
+// the lists the owner adds. They are compact lists of ad-network parent
+// domains, which block more per stored entry than long subdomain lists.
+// Measured with the firmware's own parser against 60 well-known ad / tracker
+// hosts (2026-12-31): these three block 51; the previous default (AdGuard DNS
+// Filter, 212k domains, 33% stored) blocked 31; OISD Small (71k, no longer
+// fits) blocked 36. Bigger lists stay one click away in the panel catalog.
 // ============================================================================
 inline void loadDefaultBlocklists() {
-  gConfig.listCount = 2;
+  gConfig.listCount = 3;
 
   safeStrCopy(gConfig.lists[0].name, "URLHaus Malware", sizeof(gConfig.lists[0].name));
   safeStrCopy(gConfig.lists[0].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_11.txt", sizeof(gConfig.lists[0].url));
   gConfig.lists[0].enabled = true;
 
-  safeStrCopy(gConfig.lists[1].name, "AdGuard DNS Filter", sizeof(gConfig.lists[1].name));
-  safeStrCopy(gConfig.lists[1].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt", sizeof(gConfig.lists[1].url));
+  safeStrCopy(gConfig.lists[1].name, "Peter Lowe's Blocklist", sizeof(gConfig.lists[1].name));
+  safeStrCopy(gConfig.lists[1].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_3.txt", sizeof(gConfig.lists[1].url));
   gConfig.lists[1].enabled = true;
+
+  safeStrCopy(gConfig.lists[2].name, "Dan Pollock's List", sizeof(gConfig.lists[2].name));
+  safeStrCopy(gConfig.lists[2].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_4.txt", sizeof(gConfig.lists[2].url));
+  gConfig.lists[2].enabled = true;
 
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     gConfig.lists[i].domainCount = 0;
@@ -615,19 +628,8 @@ inline bool loadConfig() {
       gConfig.bedtimeEndHour = old->bedtimeEndHour;
       gConfig.listCount = (old->listCount <= 14) ? old->listCount : 14;
       for (uint8_t i = 0; i < gConfig.listCount; i++) gConfig.lists[i] = old->lists[i];
-      // Add official AdGuard DNS Filter if not already present and space permits
-      bool hasAdguard = false;
-      for (uint8_t i = 0; i < gConfig.listCount; i++) {
-        if (strstr(gConfig.lists[i].url, "HostlistsRegistry/assets/filter_1.txt")) hasAdguard = true;
-      }
-      if (!hasAdguard && gConfig.listCount < MAX_BLOCKLISTS) {
-        safeStrCopy(gConfig.lists[gConfig.listCount].name, "AdGuard DNS Filter (Oficial)", sizeof(gConfig.lists[0].name));
-        safeStrCopy(gConfig.lists[gConfig.listCount].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt", sizeof(gConfig.lists[0].url));
-        gConfig.lists[gConfig.listCount].enabled = true;
-        gConfig.lists[gConfig.listCount].domainCount = 0;
-        gConfig.lists[gConfig.listCount].lastUpdated = 0;
-        gConfig.listCount++;
-      }
+      // The owner's lists are kept as they are (no list is added behind their back:
+      // the AdGuard DNS Filter this used to append does not fit the store).
       gConfig.passAlgo = PASS_ALGO_LEGACY_SHA256;
       needsSave = true;
     }

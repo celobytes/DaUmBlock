@@ -647,6 +647,8 @@ inline void handleGetLists() {
         ",\"fsTotal\":" + String(total) +
         ",\"fsFree\":" + String(freeB) +
         ",\"autoUpdateMode\":" + String(gConfig.autoUpdateMode) +
+        ",\"capacity\":" + String((uint32_t)(HASH_BUCKETS * MAX_HASHES_PER_BUCKET)) +
+        ",\"overCapacity\":" + String(gStats.metrics.domainsOverCapacity) +
         ",\"lists\":[";
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     if (i > 0) out += ",";
