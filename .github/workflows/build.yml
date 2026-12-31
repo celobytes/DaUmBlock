@@ -1,0 +1,67 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host tests and generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Unit tests of the pure logic (ASan + UBSan)
+        run: CXX=clang++ tests/host/run.sh
+
+      - name: web_ui.h matches web/panel.html
+        run: python3 tools/build_ui.py --check
+
+      - name: Installer binaries carry the manifest version
+        run: |
+          version="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' docs/manifest.json | head -1)"
+          firmware="$(sed -n 's/^#define DAUMBLOCK_VERSION *"\([^"]*\)".*/\1/p' profile.h | head -1)"
+          test -n "$version"
+          if [ "$version" != "$firmware" ]; then
+            echo "docs/manifest.json says $version but profile.h says $firmware"
+            exit 1
+          fi
+          for bin in docs/firmware/*/daumblock.bin; do
+            if ! grep -aq "DaUmBlock/$version" "$bin"; then
+              echo "$bin is not firmware $version: run tools/build.sh --publish"
+              exit 1
+            fi
+          done
+
+  firmware:
+    name: Build all boards
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+
+      - name: Cache the ESP32 core
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.arduino15
+          key: esp32-core-3.3.12
+
+      - name: Install the ESP32 core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+
+      # Compiles ESP32-C3, ESP32, S2, S3 and C6, and fails when an image goes
+      # over 95% of the app partition or lacks the firmware version string.
+      - name: Build
+        run: tools/build.sh
