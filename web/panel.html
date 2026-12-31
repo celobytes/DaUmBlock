@@ -1454,7 +1454,14 @@ async function boot(){
     const st = await api('/api/status');
     gState.ip = st.ip || '';
     gState.hostname = st.hostname || 'daumblock';
-    if(!st.accountCreated){ showSetup(1); }
+    if(!st.accountCreated){
+      showSetup(1);
+      if(st.setupLocked){
+        const err = $('su-err');
+        err.textContent = 'Por segurança, a conta só pode ser criada até 10 minutos depois de ligar a placa. Aperte uma vez o botão BOOT da placa (ou religue-a na energia) e continue.';
+        err.classList.remove('hidden');
+      }
+    }
     else if(!st.wifiConfigured){ if(!st.authenticated) showLogin(); else showSetup(2); }
     else if(!st.authenticated){ showLogin(); }
     else { showApp(); }

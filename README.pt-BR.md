@@ -109,7 +109,7 @@ Clique em **Connect**, depois em **Install DáUmBlock**, e aguarde cerca de **15
 1. Alimente o ESP32 (pode ser um carregador USB comum de celular ou a porta USB do roteador). O LED de status piscará lentamente.
 2. No celular ou PC, conecte-se à rede temporária **`DáUmBlock-Setup`** (rede aberta, sem senha inicial).
 3. Abra o Chrome ou Safari e acesse **`http://192.168.4.1`** (endereço `http://` simples, porta 80).
-4. Crie seu usuário e senha de administrador.
+4. Crie seu usuário e senha de administrador (8+ caracteres). Por segurança, isso só funciona até 10 minutos depois de ligar a placa; passado esse tempo, dê um toque no botão **BOOT** (ou religue a placa) e continue.
 5. Escolha sua rede Wi-Fi **2.4 GHz** (o ESP32 não suporta 5 GHz), digite a senha e **ative o IP Fixo (Static IP)** (por exemplo, `192.168.1.53`).
 6. Salve e anote o endereço IP para o passo seguinte.
 

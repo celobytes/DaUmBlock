@@ -109,7 +109,7 @@ Click **Connect**, then **Install DáUmBlock**, and wait about **15 seconds** fo
 1. Power the ESP32 (a regular USB phone charger or your router's USB port works fine). The status LED will blink slowly.
 2. On your phone or PC, connect to the temporary Wi-Fi network **`DáUmBlock-Setup`** (open network, no initial password).
 3. Open Chrome or Safari and navigate to **`http://192.168.4.1`** (plain `http://`, port 80).
-4. Create your admin username and password.
+4. Create your admin username and password (8+ characters). For safety this only works within 10 minutes of powering the board; after that, tap the **BOOT** button once (or power-cycle it) and continue.
 5. Select your **2.4 GHz** home Wi-Fi network (ESP32 does not support 5 GHz), enter the password, and **enable Static IP** (for example, `192.168.1.53`).
 6. Save and note the IP address for the final step.
 

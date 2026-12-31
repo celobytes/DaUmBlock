@@ -48,6 +48,14 @@ AuthSession gSessions[MAX_SESSIONS];
 SemaphoreHandle_t gFsMutex = nullptr;
 SemaphoreHandle_t gStateMutex = nullptr;
 bool gWifiErasePending = false;
+
+// The first admin account can only be created with physical presence: within
+// SETUP_WINDOW_MS of power-on, or after a short press of the BOOT button.
+// The setup Wi-Fi is open (a fixed password in the manual would protect
+// nothing), so without this anyone in radio range could claim a device that
+// was left unconfigured.
+#define SETUP_WINDOW_MS 600000UL
+volatile uint32_t gSetupUnlockUntilMs = 0;
 int16_t gListLastStatus[MAX_BLOCKLISTS] = {0};
 
 StatsEngine gStats;
@@ -335,6 +343,7 @@ void setup() {
                 (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes());
 
   initHardwareWatchdog();
+  unlockSetupWindow(); // just powered on: whoever plugged it in is physically here
 
   StateLock lock; // the DNS task (FULL profile) may start inside the calls below
   if (!gConfig.accountCreated || !gConfig.wifiConfigured || gConfig.wifiSsid[0] == '\0') {
@@ -363,11 +372,26 @@ void setup() {
 // ============================================================================
 // Background 24/7 Maintenance Tasks
 // ============================================================================
+void unlockSetupWindow() {
+  uint32_t until = millis() + SETUP_WINDOW_MS;
+  gSetupUnlockUntilMs = until ? until : 1;
+}
+
+bool isSetupUnlocked() {
+  uint32_t until = gSetupUnlockUntilMs;
+  if (until == 0) return false;
+  if ((int32_t)(millis() - until) >= 0) {
+    gSetupUnlockUntilMs = 0; // expired for good (no comeback when millis() wraps)
+    return false;
+  }
+  return true;
+}
+
 void checkBootButtonFactoryReset() {
   if ((int)PIN_BOOT_BUTTON < 0) return;
   if (digitalRead(PIN_BOOT_BUTTON) == LOW) {
     if (gBootBtnPressStartMs == 0) {
-      gBootBtnPressStartMs = millis();
+      gBootBtnPressStartMs = millis() ? millis() : 1;
     } else if (millis() - gBootBtnPressStartMs >= 5000UL) {
       Serial.println("[SYS] Botao BOOT pressionado por 5s -> Reset de Fabrica!");
       for (int i = 0; i < 8; i++) {
@@ -379,6 +403,19 @@ void checkBootButtonFactoryReset() {
       ESP.restart();
     }
   } else {
+    if (gBootBtnPressStartMs != 0) {
+      // Released before the 5 s factory reset: a short press (50 ms - 2 s) reopens
+      // the account-creation window while the device is still unconfigured.
+      uint32_t held = millis() - gBootBtnPressStartMs;
+      if (held >= 50UL && held <= 2000UL && !gConfig.accountCreated) {
+        unlockSetupWindow();
+        Serial.println("[SYS] Botao BOOT: criacao de conta liberada por 10 minutos.");
+        for (int i = 0; i < 6; i++) {
+          setLed(i % 2 == 0);
+          delay(60);
+        }
+      }
+    }
     gBootBtnPressStartMs = 0;
   }
 }

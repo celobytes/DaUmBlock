@@ -22,6 +22,7 @@ extern bool gPendingReboot;
 extern uint32_t gPendingRebootMs;
 extern void enforceSafeOutboundDns();
 extern volatile bool gOtaReconfigPending;
+extern bool isSetupUnlocked();
 extern TaskHandle_t gLoopTaskHandle;
 extern TaskHandle_t gWebTaskHandle;
 
@@ -233,6 +234,7 @@ inline void handleApiStatus() {
   out += "\"syncRunning\":" + String(gHashEngine.sync.running ? "true" : "false") + ",";
   out += "\"totalHashes\":" + String(gHashEngine.totalHashes) + ",";
   out += "\"version\":\"" DAUMBLOCK_VERSION "\",";
+  out += "\"setupLocked\":" + String((!gConfig.accountCreated && !isSetupUnlocked()) ? "true" : "false") + ",";
   out += "\"hostname\":\""; appendJsonEscaped(out, gConfig.hostname); out += "\"}";
   apiSend(200, "application/json", out);
 }
@@ -240,6 +242,11 @@ inline void handleApiStatus() {
 inline void handleSetupAccount() {
   if (!requireCsrfHeader()) return;
   if (gConfig.accountCreated) { sendJsonErr(403, "Conta ja foi criada"); return; }
+  if (!isSetupUnlocked()) {
+    sendJsonErr(403, "Por seguranca, a conta so pode ser criada ate 10 minutos depois de ligar a placa. "
+                     "Aperte uma vez o botao BOOT da placa (ou religue-a na energia) e tente de novo.");
+    return;
+  }
   String u = gWebServer.arg("user");
   String p = gWebServer.arg("pass");
   u.trim();
