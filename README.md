@@ -50,7 +50,7 @@ If you only want a quiet, set-and-forget DNS ad blocker for your home network, a
 | **Power draw** | ~0.5 W (runs off your router's USB port) | ~3–5 W |
 | **Initial setup** | ~2 minutes via Web Installer, no coding | OS image, SSH, Linux packages |
 | **Maintenance** | Automatic background list sync, no OS updates | Periodic Linux and SD card maintenance |
-| **Blocklist capacity** | Up to 96,000 domains on 4 MB Flash | Practically unlimited |
+| **Blocklist capacity** | Up to 70,400 domains on 4 MB Flash | Practically unlimited |
 
 ---
 
@@ -60,20 +60,21 @@ If you only want a quiet, set-and-forget DNS ad blocker for your home network, a
   <img src="docs/assets/architecture-en.svg" alt="DáUmBlock DNS Architecture" width="720" />
 </p>
 
-Every device on your network sends DNS queries to the ESP32 on port `53`. Blocked domains are answered immediately with `0.0.0.0` using a 16 KB in-RAM Bloom filter backed by sorted 64-bit hashes on LittleFS flash. Clean queries are forwarded over encrypted DNS-over-HTTPS (DoH).
+Every device on your network sends DNS queries to the ESP32 on port `53`. Blocked domains are answered immediately with `0.0.0.0` using an in-RAM Bloom filter (16 KB on the ESP32-C3) backed by sorted 64-bit hashes on LittleFS flash. Clean queries are forwarded over encrypted DNS-over-HTTPS (DoH), with the server certificate validated.
 
 ---
 
 ## What it does
 
-- **Compact 64-bit hash engine:** Converts Hosts, AdGuard (`||domain^`), and plain domain lists into sorted 8-byte hashes on LittleFS, cutting storage by ~70% and fitting up to **96,000 unique domains** on a 4 MB ESP32 with sub-millisecond lookups and incremental background sync.
+- **Compact 64-bit hash engine:** Converts Hosts, AdGuard (`||domain^`), and plain domain lists into sorted 8-byte hashes on LittleFS, cutting storage by ~70% and fitting up to **70,400 unique domains** on a 4 MB ESP32 with incremental background sync. Lists larger than that are cut, and the Diagnostics page shows how many domains were left out.
 - **Official AdGuard Home filter catalog:** Ships with **AdGuard DNS Filter** and **URLHaus Malware** enabled by default, plus a built-in catalog of **60+ official AdGuard Home lists** you can toggle in one click.
-- **Encrypted DNS-over-HTTPS (DoH):** Sends all upstream lookups over HTTPS (RFC 8484) using AdGuard DNS and Quad9 out of the box, or any custom DoH endpoint (Cloudflare, Google, NextDNS, ControlD, etc.).
+- **Encrypted DNS-over-HTTPS (DoH):** Sends upstream lookups over HTTPS (RFC 8484) using AdGuard DNS and Quad9 out of the box, or any custom DoH endpoint (Cloudflare, Google, NextDNS, ControlD, etc.). Server certificates are validated. During bursts, while lists update, or for very large answers, a query can fall back to plain UDP; turn on **Strict DoH** under *Settings > Security* to refuse plaintext instead.
 - **Parental controls:** Forces **YouTube Restricted Mode** (Moderate or Strict) and **SafeSearch** (Google and Bing) across phones, PCs, and Smart TVs. Includes a **Bedtime / Study schedule**, content categories (Adult, Gambling, Dating, Social Media), and **20 one-click apps and games** (TikTok, Instagram, Roblox, Fortnite, Minecraft, Free Fire, and more).
 - **OS and Smart TV telemetry blocking:** Built-in protection plus official **HaGeZi** feeds for Xiaomi, Samsung, Apple, Windows/Office, LG/Roku Smart TVs, Android, and Huawei/Oppo/Vivo.
 - **Local DNS records (A, AAAA, and wildcards):** Map up to 64 custom LAN domains (such as `nas.local`, `homeassistant.lan`, or `*.lab.home`) to IPv4 or IPv6 addresses right from the web dashboard, persisted on LittleFS and active even while ad blocking is paused.
 - **Local device discovery:** Identifies devices on your LAN via NetBIOS, router reverse PTR, and mDNS, with custom labels and device icons (*Phone, PC, Smart TV, Console, Tablet*).
-- **Security and 24/7 uptime:** Salted SHA-256 admin login with rate limiting, CSRF protection, security headers, SSRF URL checks, LAN-only port 53 access, and automatic setup-AP shutdown once connected (with optional WPA2 password, hidden SSID, or disabled recovery AP). Uses a non-blocking DNS proxy with a 32-entry RAM LRU cache, 30s hardware watchdog, Wi-Fi auto-reconnect, and flash-friendly 30-minute stat persistence.
+- **Security and 24/7 uptime:** PBKDF2-HMAC-SHA256 admin login with rate limiting, CSRF protection, security headers and a Content-Security-Policy, SSRF URL checks, LAN-only port 53 access, TLS certificate validation for DoH and list downloads, upstream answers checked against the question asked (random query ID and source port), and automatic setup-AP shutdown once connected (with optional WPA2 password, hidden SSID, or disabled recovery AP). Wi-Fi firmware updates (OTA) are **off by default** and only work with a password. Uses a non-blocking DNS proxy with a RAM LRU cache, 30s hardware watchdog, Wi-Fi auto-reconnect, and flash-friendly 30-minute stat persistence.
+- **Diagnostics:** *Settings > Diagnostics* shows latency percentiles per path (local, cache, DoH, UDP), how many queries went out encrypted vs in plain text, cache hit rate, the measured Bloom false-positive rate, flash reads per lookup, free memory, Wi-Fi reconnects, boot and crash counters. Counters live in RAM only.
 
 ---
 
@@ -239,9 +240,37 @@ Only the official **esp32 by Espressif Systems** board package is needed.
    - **USB CDC On Boot:** `Enabled` *(for native-USB chips: C3, S2, S3, C6)*
    - **Flash Mode:** `DIO`
    - **Flash Size:** `4MB (32Mb)` *(or larger)*
-   - **Partition Scheme:** **`No OTA (2MB APP/2MB SPIFFS)`** *(required)*
+   - **Partition Scheme:** **`Custom`** *(the `partitions.csv` in the sketch folder is used: two 1.6 MB app slots + LittleFS)*
 3. Click **Upload**.
 
-To rebuild all 5 chip binaries for GitHub Pages after code changes, run `build-web-installer.bat` on Windows.
+Use **esp32 core 3.3 or newer**: older cores build, but without certificate validation, and Wi-Fi OTA cannot authenticate (it needs the SHA-256 password scheme of core 3.3).
+
+To rebuild all 5 chip binaries for GitHub Pages after code changes, run `build-web-installer.bat` on Windows or `tools/build.sh --publish` on macOS / Linux (needs `arduino-cli`). `tools/build.sh` alone compiles every board and prints flash and RAM usage.
+
+**Editing the web panel:** the panel source is `web/panel.html`. After changing it, run `python3 tools/build_ui.py` to regenerate `web_ui.h` (the panel is embedded gzip-compressed).
+
+**Tests:** `tests/host/run.sh` runs the unit tests of the pure logic (DNS parsing, URL checks, hashing, lookups) on your computer.
+
+**Build profiles:** the same source builds two profiles, chosen from the chip (see `profile.h`).
+
+| | LITE (ESP32-C3, C6, S2) | FULL (classic ESP32, ESP32-S3) |
+| :--- | :--- | :--- |
+| Role | Reference hardware of the project | Extra headroom of dual-core boards |
+| DNS service | Main loop (the web panel runs in its own task) | Own task pinned to a core |
+| Answer cache | 32 entries | 64 entries, larger answers |
+| Bloom filter | 16 KB, 2 probes | 32 KB, 3 probes (fewer flash lookups) |
+| Query log / devices | 60 + 80 entries / 28 | 120 + 120 entries / 48 |
+| Prometheus `/metrics` | No | Yes (bearer token) |
+
+Force a profile with `-DDAUMBLOCK_PROFILE_FULL=1` or `-DDAUMBLOCK_PROFILE_LITE=1`.
+
+**Known limits:**
+- List blocking pauses while lists download (about a minute a day): flash cannot hold the old and the new store at once. The old store is kept if the download never starts.
+- There is no DNS over TCP (port 53). An answer too large for the client's UDP limit is returned truncated and cannot be retried over TCP.
+- With **Strict DoH**, queries not in the cache fail while lists update, when the DoH servers are unreachable, and for answers above 768 bytes.
+- A router that hands out an **IPv6 DNS server** (or a device with its own DNS-over-HTTPS or VPN) bypasses the ESP32. Point only IPv4 DNS at it and leave IPv6 DNS empty on the router.
+- The panel is plain HTTP on your LAN. Use a password you do not use elsewhere.
+
+**Upgrading from 3.2:** on the ESP32-C3, settings, account, Wi-Fi and rules are kept. The 3.2 web-installer images for the classic ESP32, S2, S3 and C6 used a different partition layout (2 MB app, no OTA slot); every board now uses `partitions.csv`, so on those four the storage is reformatted and the setup wizard runs again. Wi-Fi OTA is switched off until you set a password, and the admin password is re-hashed at the next login. Certificates are now validated, so a DoH server or list host with a self-signed certificate stops working until you turn validation off under *Settings > Security*; the dashboard shows a warning when DoH is failing. Changing the login, the OTA password or the security switches asks for the current password. Going back to 3.2 afterwards resets the settings.
 
 </details>
