@@ -28,47 +28,125 @@ extern TaskHandle_t gWebTaskHandle;
 
 #define MIN_ADMIN_PASS_LEN 8
 
-// Cybersecurity: Login brute-force rate limiter (5 failures -> 60s cooldown)
-static uint8_t gLoginFailures = 0;
-static uint32_t gLoginLockUntilMs = 0;
+// Cybersecurity: login brute-force limiter, per client address.
+// 5 wrong passwords lock THAT device out for 60 s, so a misbehaving gadget on
+// the LAN can no longer keep the owner out of the panel. A device that keeps
+// changing its address is caught by the global cap (25 failures a minute).
+#define LOGIN_GUARD_SLOTS      6
+#define LOGIN_MAX_FAILURES     5
+#define LOGIN_LOCK_MS          60000UL
+#define LOGIN_GLOBAL_MAX       25
 
-// Seconds left on the brute-force lock, 0 when unlocked. An expired lock is
-// cleared for good, so it cannot reappear when millis() wraps.
-inline uint32_t loginLockRemainingSec() {
-  if (gLoginLockUntilMs == 0) return 0;
-  uint32_t now = millis();
-  if ((int32_t)(gLoginLockUntilMs - now) <= 0) {
-    gLoginLockUntilMs = 0;
-    return 0;
-  }
-  return (gLoginLockUntilMs - now + 999) / 1000;
+struct LoginGuard {
+  uint32_t ip;
+  uint8_t failures;
+  uint32_t lockUntilMs; // 0 = not locked
+  uint32_t lastMs;
+};
+static LoginGuard gLoginGuards[LOGIN_GUARD_SLOTS];
+static uint16_t gLoginGlobalFailures = 0;
+static uint32_t gLoginGlobalWindowMs = 0;
+static uint32_t gLoginGlobalLockUntilMs = 0;
+
+inline uint32_t currentClientIpRaw() {
+  return (uint32_t)gWebServer.client().remoteIP();
 }
 
-// Called from loop() : retires the expired login lock and expired sessions even
+// Remaining ms of a lock; clears it once expired so it cannot return when millis() wraps.
+inline uint32_t lockRemainingMs(uint32_t &lockUntilMs) {
+  if (lockUntilMs == 0) return 0;
+  uint32_t now = millis();
+  if ((int32_t)(lockUntilMs - now) <= 0) {
+    lockUntilMs = 0;
+    return 0;
+  }
+  return lockUntilMs - now;
+}
+
+inline LoginGuard *findLoginGuard(uint32_t ip, bool create) {
+  LoginGuard *freeSlot = nullptr;
+  LoginGuard *oldest = &gLoginGuards[0];
+  for (int i = 0; i < LOGIN_GUARD_SLOTS; i++) {
+    if (gLoginGuards[i].ip == 0) {
+      if (!freeSlot) freeSlot = &gLoginGuards[i];
+      continue;
+    }
+    if (gLoginGuards[i].ip == ip) return &gLoginGuards[i];
+    if ((int32_t)(gLoginGuards[i].lastMs - oldest->lastMs) < 0) oldest = &gLoginGuards[i];
+  }
+  if (!create) return nullptr;
+  LoginGuard *slot = freeSlot ? freeSlot : oldest; // table full: the least recent device gives way
+  slot->ip = ip;
+  slot->failures = 0;
+  slot->lockUntilMs = 0;
+  slot->lastMs = millis();
+  return slot;
+}
+
+// Seconds the calling device must still wait before another password attempt.
+inline uint32_t loginLockRemainingSec() {
+  uint32_t rem = lockRemainingMs(gLoginGlobalLockUntilMs);
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), false);
+  if (g) {
+    uint32_t own = lockRemainingMs(g->lockUntilMs);
+    if (own > rem) rem = own;
+  }
+  return (rem + 999) / 1000;
+}
+
+// Returns true when this failure locked the calling device out.
+inline bool registerLoginFailure() {
+  uint32_t now = millis();
+  if (now - gLoginGlobalWindowMs > 60000UL) {
+    gLoginGlobalWindowMs = now;
+    gLoginGlobalFailures = 0;
+  }
+  if (++gLoginGlobalFailures >= LOGIN_GLOBAL_MAX) {
+    uint32_t until = now + LOGIN_LOCK_MS;
+    gLoginGlobalLockUntilMs = until ? until : 1;
+    gLoginGlobalFailures = 0;
+  }
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), true);
+  g->lastMs = now;
+  if (++g->failures >= LOGIN_MAX_FAILURES) {
+    uint32_t until = now + LOGIN_LOCK_MS;
+    g->lockUntilMs = until ? until : 1;
+    g->failures = 0;
+    return true;
+  }
+  return false;
+}
+
+inline void clearLoginFailures() {
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), false);
+  if (g) {
+    g->failures = 0;
+    g->lockUntilMs = 0;
+  }
+}
+
+// Called from loop(): retires expired login locks and expired sessions even
 // when nobody visits the panel for weeks.
 inline void maintainAuthTimers() {
   static uint32_t lastMs = 0;
   uint32_t now = millis();
   if (now - lastMs < 60000UL) return;
   lastMs = now;
-  (void)loginLockRemainingSec();
+  (void)lockRemainingMs(gLoginGlobalLockUntilMs);
+  for (int i = 0; i < LOGIN_GUARD_SLOTS; i++) {
+    (void)lockRemainingMs(gLoginGuards[i].lockUntilMs);
+    // Forget devices that have been quiet for an hour.
+    if (gLoginGuards[i].ip != 0 && gLoginGuards[i].lockUntilMs == 0 && (now - gLoginGuards[i].lastMs) > 3600000UL) {
+      gLoginGuards[i].ip = 0;
+      gLoginGuards[i].failures = 0;
+    }
+  }
   for (int i = 0; i < MAX_SESSIONS; i++) {
     if (gSessions[i].active && (int32_t)(now - gSessions[i].expiresMs) >= 0) {
       gSessions[i].active = false;
       gSessions[i].token[0] = '\0';
     }
   }
-}
-
-// Returns true when this failure triggered the lock.
-inline bool registerLoginFailure() {
-  if (++gLoginFailures >= 5) {
-    uint32_t until = millis() + 60000UL;
-    gLoginLockUntilMs = until ? until : 1;
-    gLoginFailures = 0;
-    return true;
-  }
-  return false;
 }
 
 // ----------------------------------------------------------------------------
@@ -283,8 +361,7 @@ inline void handleLogin() {
     return;
   }
 
-  gLoginFailures = 0;
-  gLoginLockUntilMs = 0;
+  clearLoginFailures();
   if (gConfig.passAlgo != PASS_ALGO_PBKDF2_SHA256) {
     // Account created by older firmware: re-hash with PBKDF2 now that we hold the password.
     setAdminCredentials(gConfig.adminUser, p.c_str());
