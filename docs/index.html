@@ -8,7 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<!-- ESP Web Tools: exact version + Subresource Integrity. This script flashes firmware,
+     so a floating "@10" tag would let a future (or compromised) release run here unreviewed.
+     To update: change the version and recompute the hash with
+     curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A -->
+<script type="module" crossorigin="anonymous"
+        src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js"
+        integrity="sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u"></script>
 <script>(function(){try{var t=localStorage.getItem('daumblock_site_theme');if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)t='dark';if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();</script>
 <style>
 :root{
@@ -525,7 +531,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:40px;paddi
           <div class="mock-kpi"><small id="t-pk1">Consultas DNS</small><strong>62.410</strong></div>
           <div class="mock-kpi"><small id="t-pk2">Bloqueados</small><strong style="color:var(--danger)">22,9%</strong></div>
           <div class="mock-kpi"><small id="t-pk3">Latência média</small><strong style="color:var(--accent-ink)">1,2 ms</strong></div>
-          <div class="mock-kpi"><small id="t-pk4">Domínios em hash</small><strong>96.000+</strong></div>
+          <div class="mock-kpi"><small id="t-pk4">Domínios em hash</small><strong>70.400</strong></div>
         </div>
         <div class="mock-chart-box">
           <div class="mock-chart-head">
@@ -776,12 +782,12 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:40px;paddi
     <summary id="t-feat-sum">O que vem no DáUmBlock &amp; detalhes técnicos</summary>
     <div class="acc-body">
       <div class="feat-grid">
-        <div class="feat-card"><h4 id="t-f1-t">Motor de Hash 64-bit</h4><p id="t-f1-d">Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter de 16 KB na RAM — bloqueio instantâneo com atualização incremental em segundo plano.</p></div>
+        <div class="feat-card"><h4 id="t-f1-t">Motor de Hash 64-bit</h4><p id="t-f1-d">Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter na RAM — bloqueio instantâneo com atualização incremental em segundo plano.</p></div>
         <div class="feat-card"><h4 id="t-f2-t">DNS Privado (DoH)</h4><p id="t-f2-d">Consultas criptografadas via HTTPS (AdGuard DNS / Quad9 ou servidor personalizado) protegendo a privacidade da rede doméstica.</p></div>
         <div class="feat-card"><h4 id="t-f3-t">Controle Parental</h4><p id="t-f3-d">YouTube Modo Restrito (Estrito/Moderado), SafeSearch forçado, Horário de Dormir, categorias (Adulto, Apostas, Namoro) e bloqueio de 20 Apps/Jogos em 1 clique.</p></div>
         <div class="feat-card"><h4 id="t-f4-t">Rastreamento Nativo</h4><p id="t-f4-d">Bloqueia telemetria embutida em Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.</p></div>
         <div class="feat-card"><h4 id="t-f5-t">Nomes dos Aparelhos</h4><p id="t-f5-d">Descobre automaticamente os nomes dos celulares, PCs e TVs da casa na rede local, com ícones e painel de estatísticas.</p></div>
-        <div class="feat-card"><h4 id="t-f6-t">Feito para rodar 24/7</h4><p id="t-f6-d">Cache rápido na RAM (32 entradas LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.</p></div>
+        <div class="feat-card"><h4 id="t-f6-t">Feito para rodar 24/7</h4><p id="t-f6-d">Cache rápido na RAM (LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.</p></div>
       </div>
     </div>
   </details>
@@ -897,12 +903,12 @@ const I18N = {
     't-q2':'Não consigo abrir http://192.168.4.1 pelo celular','t-a2':'Desative o 4G/5G temporariamente enquanto estiver no Wi-Fi <span class="code">DáUmBlock-Setup</span> e confira se digitou <span class="code">http://</span> (sem "s") antes de <span class="code">192.168.4.1</span>.',
     't-q3':'Esqueci a senha, errei o IP fixo ou troquei de roteador (Reset)','t-a3':'Com o ESP32 ligado na energia, segure o botão físico <strong>BOOT</strong> por <strong>5 segundos</strong> até o LED piscar rápido. Ele apaga tudo e volta limpo para o Wi-Fi <span class="code">DáUmBlock-Setup</span>.',
     't-feat-sum':'O que vem no DáUmBlock e detalhes técnicos',
-    't-f1-t':'Motor de Hash 64-bit','t-f1-d':'Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter de 16 KB na RAM, com atualização incremental em segundo plano.',
+    't-f1-t':'Motor de Hash 64-bit','t-f1-d':'Converte listas oficiais do AdGuard Home e GitHub em hashes de 8 bytes com Bloom Filter na RAM, com atualização incremental em segundo plano.',
     't-f2-t':'DNS Privado (DoH)','t-f2-d':'Consultas criptografadas via HTTPS (AdGuard DNS / Quad9 ou servidor personalizado) protegendo a privacidade da rede doméstica.',
     't-f3-t':'Controle Parental','t-f3-d':'YouTube Modo Restrito (Estrito/Moderado), SafeSearch forçado, Horário de Dormir, categorias (Adulto, Apostas, Namoro) e bloqueio de 20 Apps/Jogos em 1 clique.',
     't-f4-t':'Rastreamento Nativo','t-f4-d':'Bloqueia telemetria embutida em Xiaomi, Samsung, Apple, Windows e Smart TVs usando listas oficiais HaGeZi.',
     't-f5-t':'Nomes dos Aparelhos','t-f5-d':'Descobre automaticamente os nomes dos celulares, PCs e TVs da casa na rede local, com ícones e painel de estatísticas.',
-    't-f6-t':'Feito para rodar 24/7','t-f6-d':'Cache rápido na RAM (32 entradas LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.'
+    't-f6-t':'Feito para rodar 24/7','t-f6-d':'Cache rápido na RAM (LRU), watchdog de hardware de 30s, reconexão automática e segurança anti-vizinhos no Wi-Fi.'
   },
   en: {
     't-gh-btn':'View on GitHub',
@@ -988,12 +994,12 @@ const I18N = {
     't-q2':'Cannot open http://192.168.4.1 on my phone','t-a2':'Temporarily disable mobile data (4G/5G) while connected to <span class="code">DáUmBlock-Setup</span> and make sure the address starts with <span class="code">http://</span> (no "s").',
     't-q3':'Forgot password, wrong Static IP, or changed router (Reset)','t-a3':'While the ESP32 is powered on, hold the physical <strong>BOOT</strong> button for <strong>5 seconds</strong> until the LED blinks fast. It resets cleanly back to <span class="code">DáUmBlock-Setup</span>.',
     't-feat-sum':'Inside DáUmBlock and technical specs',
-    't-f1-t':'64-bit Hash Engine','t-f1-d':'Converts official AdGuard Home and GitHub lists into 8-byte sorted hashes with a 16 KB RAM Bloom Filter and automatic incremental background sync.',
+    't-f1-t':'64-bit Hash Engine','t-f1-d':'Converts official AdGuard Home and GitHub lists into 8-byte sorted hashes with a RAM Bloom Filter and automatic incremental background sync.',
     't-f2-t':'Encrypted DNS (DoH)','t-f2-d':'Encrypts upstream queries over HTTPS (AdGuard DNS / Quad9 or custom server) to protect your home network privacy.',
     't-f3-t':'Parental Controls','t-f3-d':'YouTube Restricted Mode (Moderate/Strict), forced SafeSearch, Bedtime schedule, categories (Adult, Gambling, Dating), and 20 1-click Apps &amp; Games.',
     't-f4-t':'Native OS Trackers','t-f4-d':'Blocks built-in telemetry from Xiaomi, Samsung, Apple, Windows, and Smart TVs using official HaGeZi feeds.',
     't-f5-t':'Home Device Names','t-f5-d':'Automatically discovers device names on your LAN with custom icons and per-device statistics.',
-    't-f6-t':'Built for 24/7 Uptime','t-f6-d':'Fast 32-entry RAM LRU cache, 30s hardware watchdog, auto-reconnect, and anti-neighbor Wi-Fi AP security.'
+    't-f6-t':'Built for 24/7 Uptime','t-f6-d':'Fast RAM LRU cache, 30s hardware watchdog, auto-reconnect, and anti-neighbor Wi-Fi AP security.'
   }
 };
 
