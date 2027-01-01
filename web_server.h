@@ -775,11 +775,27 @@ inline void handleGetLists() {
   apiSend(200, "application/json", out);
 }
 
+// Row positions shift when another tab adds or removes a list, so the panel also
+// sends the URL it was looking at. Returns -1 after answering with the error.
+inline int requestedListIndex() {
+  String raw = gWebServer.arg("idx");
+  int idx = raw.toInt();
+  if (raw.length() == 0 || raw != String(idx) || idx < 0 || idx >= gConfig.listCount) {
+    sendJsonErr(400, "Indice invalido");
+    return -1;
+  }
+  if (gWebServer.hasArg("url") && gWebServer.arg("url") != gConfig.lists[idx].url) {
+    sendJsonErr(409, "As listas mudaram em outra aba. Confira e tente de novo.");
+    return -1;
+  }
+  return idx;
+}
+
 inline void handleListToggle() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
+  int idx = requestedListIndex();
+  if (idx < 0) return;
   bool en = (gWebServer.arg("enabled") == "1");
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
   gConfig.lists[idx].enabled = en;
   if (!en) {
     gConfig.lists[idx].domainCount = 0;
@@ -826,8 +842,8 @@ inline void handleListAdd() {
 
 inline void handleListDelete() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
+  int idx = requestedListIndex();
+  if (idx < 0) return;
   for (int i = idx; i < gConfig.listCount - 1; i++) {
     gConfig.lists[i] = gConfig.lists[i + 1];
     gListLastStatus[i] = gListLastStatus[i + 1];

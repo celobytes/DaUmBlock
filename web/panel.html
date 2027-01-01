@@ -2062,8 +2062,8 @@ async function loadLists(){
       <td><span class="badge b-green tnum">${fmtNum(l.count)}</span></td>
       <td><span class="badge ${cls}" title="${esc(tip)}">${esc(label)}</span></td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
-    tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
-    tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>deleteList(i));
+    tr.querySelector('input').onchange = (ev)=>toggleList(i, l.url, ev.target.checked);
+    tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>deleteList(i, l.url));
     tb.appendChild(tr);
   });
 }
@@ -2082,11 +2082,16 @@ function listStatus(l, d){
   else if(c < 0){ label = 'Sem conexão'; tip = `Não foi possível conectar ao servidor da lista (código ${c}).`; }
   return ['b-red', label, tip + ' Ela ficou de fora do filtro; a placa tenta de novo na próxima atualização.'];
 }
-async function toggleList(idx, en){
-  await api('/api/lists/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}&enabled=${en?1:0}`});
-  toast(en ? 'Lista ativada!' : 'Lista desativada');
-  pollSyncStatus();
+async function listAction(url, body, okMsg){
+  let r;
+  try{ r = await api(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body}); }
+  catch(e){ r = {ok:false, error:'A placa não respondeu. Confira a tabela antes de repetir.'}; }
+  toast(r.ok ? okMsg : (r.error||'Não foi possível alterar a lista'));
+  if(r.ok) pollSyncStatus();
   loadLists();
+}
+function toggleList(idx, url, en){
+  return listAction('/api/lists/toggle', `idx=${idx}&enabled=${en?1:0}&url=${encodeURIComponent(url)}`, en ? 'Lista ativada!' : 'Lista desativada');
 }
 async function addBlocklist(){
   const name=$('nl-name').value.trim(), url=$('nl-url').value.trim();
@@ -2095,9 +2100,8 @@ async function addBlocklist(){
   if(r.ok){ $('nl-name').value=''; $('nl-url').value=''; toast('Lista adicionada!'); pollSyncStatus(); loadLists(); }
   else toast(r.error||'Erro ao adicionar');
 }
-async function deleteList(idx){
-  await api('/api/lists/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}`});
-  toast('Lista removida'); pollSyncStatus(); loadLists();
+function deleteList(idx, url){
+  return listAction('/api/lists/delete', `idx=${idx}&url=${encodeURIComponent(url)}`, 'Lista removida');
 }
 async function saveSyncSchedule(){
   await api('/api/lists/schedule',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+$('sync-schedule').value});
