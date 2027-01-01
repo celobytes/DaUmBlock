@@ -75,6 +75,76 @@ inline bool isNonPublicIpv4(uint32_t ip) {
   return false;
 }
 
+// Strict dotted quad ("192.168.1.10"): four decimal parts of 0-255, with no
+// leading zeros, signs, spaces or the other inet_aton forms.
+inline bool parseIpv4Strict(const char *s, uint32_t &ipOut) {
+  if (!s) return false;
+  uint32_t ip = 0;
+  for (int part = 0; part < 4; part++) {
+    if (*s < '0' || *s > '9') return false;
+    if (*s == '0' && s[1] >= '0' && s[1] <= '9') return false;
+    uint32_t v = 0;
+    int digits = 0;
+    while (*s >= '0' && *s <= '9') {
+      v = v * 10 + (uint32_t)(*s - '0');
+      if (++digits > 3 || v > 255) return false;
+      s++;
+    }
+    ip = (ip << 8) | v;
+    if (part < 3) {
+      if (*s != '.') return false;
+      s++;
+    }
+  }
+  if (*s != '\0') return false;
+  ipOut = ip;
+  return true;
+}
+
+inline void formatIpv4(uint32_t ip, char *out, size_t outSize) {
+  if (!out || outSize == 0) return;
+  char buf[16];
+  int n = 0;
+  for (int shift = 24; shift >= 0; shift -= 8) {
+    uint8_t v = (uint8_t)(ip >> shift);
+    if (v >= 100) buf[n++] = (char)('0' + v / 100);
+    if (v >= 10) buf[n++] = (char)('0' + (v / 10) % 10);
+    buf[n++] = (char)('0' + v % 10);
+    if (shift) buf[n++] = '.';
+  }
+  buf[n] = '\0';
+  safeStrCopy(out, buf, outSize);
+}
+
+// A fixed address that cannot work leaves the device unreachable until a
+// factory reset, so the three values are checked together before being saved.
+enum StaticNetError : uint8_t {
+  STATIC_NET_OK = 0,
+  STATIC_NET_FORMAT,    // not three dotted quads
+  STATIC_NET_MASK,      // mask not contiguous, or no room for two hosts
+  STATIC_NET_RESERVED,  // network, broadcast, loopback or multicast address
+  STATIC_NET_SAME,      // device and gateway share one address
+  STATIC_NET_SUBNET     // device and gateway are in different subnets
+};
+
+inline StaticNetError validateStaticNetwork(const char *ipStr, const char *gwStr, const char *maskStr,
+                                            uint32_t &ip, uint32_t &gw, uint32_t &mask) {
+  if (!parseIpv4Strict(ipStr, ip) || !parseIpv4Strict(gwStr, gw) || !parseIpv4Strict(maskStr, mask))
+    return STATIC_NET_FORMAT;
+  uint32_t hostBits = ~mask;
+  // Contiguous ones followed by zeros, from /1 to /30.
+  if (mask == 0 || hostBits < 3 || (hostBits & (hostBits + 1)) != 0) return STATIC_NET_MASK;
+  const uint32_t addrs[2] = { ip, gw };
+  for (int i = 0; i < 2; i++) {
+    uint8_t first = (uint8_t)(addrs[i] >> 24);
+    uint32_t host = addrs[i] & hostBits;
+    if (first == 0 || first == 127 || first >= 224 || host == 0 || host == hostBits) return STATIC_NET_RESERVED;
+  }
+  if (ip == gw) return STATIC_NET_SAME;
+  if ((ip & mask) != (gw & mask)) return STATIC_NET_SUBNET;
+  return STATIC_NET_OK;
+}
+
 // SSRF protection: reject local/private/loopback targets for blocklist & DoH URLs.
 // Numeric hosts are decoded first, so 0177.0.0.1, 0x7f.1 or 2130706433 are caught.
 inline bool isSafePublicUrl(const char *url, bool requireHttps) {

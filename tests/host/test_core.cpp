@@ -350,7 +350,76 @@ static void testHashStore() {
   CHECK(!hashStoreContains(5, 0, 0, 0, UINT64_MAX, none));
 }
 
+static void testStaticNetwork() {
+  uint32_t v = 0;
+  CHECK(parseIpv4Strict("192.168.1.53", v) && v == 0xC0A80135UL);
+  CHECK(parseIpv4Strict("0.0.0.0", v) && v == 0);
+  CHECK(parseIpv4Strict("255.255.255.255", v) && v == 0xFFFFFFFFUL);
+  CHECK(!parseIpv4Strict(nullptr, v));
+  CHECK(!parseIpv4Strict("", v));
+  CHECK(!parseIpv4Strict("192.168.1", v));
+  CHECK(!parseIpv4Strict("192.168.1.", v));
+  CHECK(!parseIpv4Strict("192.168.1.53.1", v));
+  CHECK(!parseIpv4Strict("192.168.1.256", v));
+  CHECK(!parseIpv4Strict("192.168.01.5", v));     // leading zero (octal elsewhere)
+  CHECK(!parseIpv4Strict("0x7f.0.0.1", v));
+  CHECK(!parseIpv4Strict("192.168.1.5 ", v));
+  CHECK(!parseIpv4Strict(" 192.168.1.5", v));
+  CHECK(!parseIpv4Strict("192.168..5", v));
+  CHECK(!parseIpv4Strict("192.168.1.-5", v));
+  CHECK(!parseIpv4Strict("1921.68.1.5", v));
+  CHECK(!parseIpv4Strict("3232235829", v));
+
+  char buf[16];
+  formatIpv4(0xC0A80135UL, buf, sizeof(buf)); CHECK(strcmp(buf, "192.168.1.53") == 0);
+  formatIpv4(0, buf, sizeof(buf));            CHECK(strcmp(buf, "0.0.0.0") == 0);
+  formatIpv4(0xFFFFFFFFUL, buf, sizeof(buf)); CHECK(strcmp(buf, "255.255.255.255") == 0);
+  formatIpv4(0x0A006409UL, buf, sizeof(buf)); CHECK(strcmp(buf, "10.0.100.9") == 0);
+  // every formatted address parses back to itself
+  bool roundTrip = true;
+  uint64_t seed = 42;
+  for (int i = 0; i < 20000; i++) {
+    uint32_t a = (uint32_t)splitmix64(seed), b = 0;
+    seed += 0x9E3779B97F4A7C15ULL;
+    formatIpv4(a, buf, sizeof(buf));
+    if (!parseIpv4Strict(buf, b) || a != b) roundTrip = false;
+  }
+  CHECK(roundTrip);
+
+  uint32_t ip, gw, mask;
+  auto check = [&](const char *i, const char *g, const char *m) { return validateStaticNetwork(i, g, m, ip, gw, mask); };
+  CHECK(check("192.168.1.53", "192.168.1.1", "255.255.255.0") == STATIC_NET_OK);
+  CHECK(ip == 0xC0A80135UL && gw == 0xC0A80101UL && mask == 0xFFFFFF00UL);
+  CHECK(check("10.0.0.2", "10.255.255.254", "255.0.0.0") == STATIC_NET_OK);
+  CHECK(check("192.168.1.2", "192.168.1.1", "255.255.255.252") == STATIC_NET_OK);   // /30
+  CHECK(check("172.16.5.9", "172.16.0.1", "255.255.240.0") == STATIC_NET_OK);
+
+  CHECK(check("192.168.1.53", "192.168.1.1", "") == STATIC_NET_FORMAT);
+  CHECK(check("192.168.1", "192.168.1.1", "255.255.255.0") == STATIC_NET_FORMAT);
+  CHECK(check("192.168.1.53", "roteador", "255.255.255.0") == STATIC_NET_FORMAT);
+
+  CHECK(check("192.168.1.53", "192.168.1.1", "0.0.0.0") == STATIC_NET_MASK);
+  CHECK(check("192.168.1.53", "192.168.1.1", "255.255.255.255") == STATIC_NET_MASK);
+  CHECK(check("192.168.1.53", "192.168.1.1", "255.255.255.254") == STATIC_NET_MASK);  // /31
+  CHECK(check("192.168.1.53", "192.168.1.1", "255.0.255.0") == STATIC_NET_MASK);      // holes
+  CHECK(check("192.168.1.53", "192.168.1.1", "0.255.255.255") == STATIC_NET_MASK);    // inverted
+  CHECK(check("192.168.1.53", "192.168.1.1", "192.168.1.1") == STATIC_NET_MASK);      // gateway typed as mask
+
+  CHECK(check("192.168.1.0", "192.168.1.1", "255.255.255.0") == STATIC_NET_RESERVED);    // network
+  CHECK(check("192.168.1.255", "192.168.1.1", "255.255.255.0") == STATIC_NET_RESERVED);  // broadcast
+  CHECK(check("192.168.1.53", "192.168.1.255", "255.255.255.0") == STATIC_NET_RESERVED);
+  CHECK(check("127.0.0.5", "127.0.0.1", "255.0.0.0") == STATIC_NET_RESERVED);
+  CHECK(check("0.0.0.5", "0.0.0.1", "255.255.255.0") == STATIC_NET_RESERVED);
+  CHECK(check("224.0.0.5", "224.0.0.1", "255.255.255.0") == STATIC_NET_RESERVED);
+
+  CHECK(check("192.168.1.1", "192.168.1.1", "255.255.255.0") == STATIC_NET_SAME);
+  CHECK(check("192.168.1.53", "192.168.0.1", "255.255.255.0") == STATIC_NET_SUBNET);
+  CHECK(check("192.168.1.53", "10.0.0.1", "255.255.255.0") == STATIC_NET_SUBNET);
+  CHECK(check("192.168.1.53", "192.168.0.1", "255.255.254.0") == STATIC_NET_OK);  // same /23
+}
+
 int main() {
+  testStaticNetwork();
   testUrls();
   testNormalizeAndSanitize();
   testBlocklistLines();

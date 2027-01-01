@@ -440,30 +440,63 @@ inline void handleWifiScan() {
   apiSend(200, "application/json", out);
 }
 
+// Fixed-IP fields of a Wi-Fi form, checked as a set before anything is changed.
+struct StaticIpRequest {
+  bool useStatic;
+  uint32_t ip, gw, mask;
+};
+
+// Returns false after answering 400 when the three addresses cannot work together.
+inline bool readStaticIpRequest(StaticIpRequest &r) {
+  r.useStatic = (gWebServer.arg("useStatic") == "1");
+  r.ip = r.gw = r.mask = 0;
+  if (!r.useStatic) return true;
+  String ipS = gWebServer.arg("ip"), gwS = gWebServer.arg("gw"), snS = gWebServer.arg("sn");
+  ipS.trim(); gwS.trim(); snS.trim();
+  const char *msg = nullptr;
+  switch (validateStaticNetwork(ipS.c_str(), gwS.c_str(), snS.c_str(), r.ip, r.gw, r.mask)) {
+    case STATIC_NET_OK:       return true;
+    case STATIC_NET_FORMAT:   msg = "Informe IP, gateway e mascara no formato 192.168.1.10"; break;
+    case STATIC_NET_MASK:     msg = "Mascara invalida. Use uma mascara continua, como 255.255.255.0"; break;
+    case STATIC_NET_RESERVED: msg = "IP ou gateway reservado (endereco de rede, broadcast ou uso especial)"; break;
+    case STATIC_NET_SAME:     msg = "O IP do DaUmBlock precisa ser diferente do IP do roteador"; break;
+    default:                  msg = "O IP e o gateway precisam estar na mesma sub-rede"; break;
+  }
+  sendJsonErr(400, msg);
+  return false;
+}
+
+inline IPAddress ipFromHostOrder(uint32_t v) {
+  return IPAddress((uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v);
+}
+
+inline void storeStaticIpRequest(const StaticIpRequest &r) {
+  gConfig.useStaticIp = r.useStatic;
+  if (!r.useStatic) return;
+  formatIpv4(r.ip, gConfig.staticIp, sizeof(gConfig.staticIp));
+  formatIpv4(r.gw, gConfig.gateway, sizeof(gConfig.gateway));
+  formatIpv4(r.mask, gConfig.subnet, sizeof(gConfig.subnet));
+}
+
 inline void handleSetupWifi() {
   if (!requireAuth(true)) return;
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
 
   ssid.trim();
   if (ssid.length() == 0 || ssid.length() > 32) { sendJsonErr(400, "SSID invalido"); return; }
+
+  // Validate before dropping the current connection.
+  StaticIpRequest net;
+  if (!readStaticIpRequest(net)) return;
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
   WiFi.disconnect(false);
   delay(100);
 
-  if (useStatic) {
-    IPAddress sip, sgw, ssn, dns1(1, 1, 1, 1);
-    if (!sip.fromString(ipS) || !sgw.fromString(gwS) || !ssn.fromString(snS)) {
-      sendJsonErr(400, "IP Estatico, Gateway ou Mascara invalidos");
-      return;
-    }
-    WiFi.config(sip, sgw, ssn, dns1);
+  if (net.useStatic) {
+    WiFi.config(ipFromHostOrder(net.ip), ipFromHostOrder(net.gw), ipFromHostOrder(net.mask), IPAddress(1, 1, 1, 1));
   } else {
     WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
   }
@@ -485,12 +518,7 @@ inline void handleSetupWifi() {
 
   safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
-  gConfig.useStaticIp = useStatic;
-  if (useStatic) {
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  storeStaticIpRequest(net);
   gConfig.wifiConfigured = true;
   saveConfig();
 
@@ -1138,12 +1166,8 @@ inline void handleSaveNetworkSettings() {
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
   String host = gWebServer.arg("host");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
 
-  ssid.trim(); host.trim(); ipS.trim(); gwS.trim(); snS.trim();
+  ssid.trim(); host.trim();
 
   if (host.length() > 0) {
     if (host.length() > 30) {
@@ -1159,21 +1183,13 @@ inline void handleSaveNetworkSettings() {
     }
   }
 
-  if (useStatic) {
-    IPAddress tmpIp, tmpGw, tmpSn;
-    if (!tmpIp.fromString(ipS) || !tmpGw.fromString(gwS) || !tmpSn.fromString(snS)) {
-      sendJsonErr(400, "IP estatico, Gateway ou Mascara invalidos");
-      return;
-    }
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  StaticIpRequest net;
+  if (!readStaticIpRequest(net)) return;
 
   if (ssid.length() > 0) safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   if (pass.length() > 0) safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
   if (host.length() > 0) safeStrCopy(gConfig.hostname, host.c_str(), sizeof(gConfig.hostname));
-  gConfig.useStaticIp = useStatic;
+  storeStaticIpRequest(net);
   gConfig.wifiConfigured = true;
   saveConfig();
   gStats.saveToFlash();
