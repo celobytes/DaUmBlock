@@ -352,6 +352,16 @@ public:
     if (cache) memset(cache, 0, DNS_CACHE_SLOTS * sizeof(DnsCacheEntry));
   }
 
+  // The DoH worker clears its handle under dnsMutex before deleting itself, so
+  // a reader holding the same mutex never asks about a task that is gone.
+  uint32_t dohStackFree() {
+    uint32_t freeWords = 0;
+    if (dnsMutex) xSemaphoreTake(dnsMutex, portMAX_DELAY);
+    if (dohTaskHandle != nullptr) freeWords = (uint32_t)uxTaskGetStackHighWaterMark(dohTaskHandle);
+    if (dnsMutex) xSemaphoreGive(dnsMutex);
+    return freeWords;
+  }
+
   uint16_t getCacheUsedCount() const {
     if (!cache) return 0;
     uint32_t now = millis();

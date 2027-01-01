@@ -1285,7 +1285,7 @@ inline void handleMetrics() {
          ",\"largest\":" + String(dataHeapLargest()) + ",\"total\":" + String(dataHeapTotal()) + "},";
   out += "\"stack\":{\"loop\":" + String(gLoopTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gLoopTaskHandle) : 0U) +
          ",\"web\":" + String(gWebTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gWebTaskHandle) : 0U) +
-         ",\"doh\":" + String(gDnsServer.dohTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gDnsServer.dohTaskHandle) : 0U) +
+         ",\"doh\":" + String(gDnsServer.dohStackFree()) +
          ",\"dns\":" + String(gDnsServer.dnsTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gDnsServer.dnsTaskHandle) : 0U) + "},";
   out += "\"wifi\":{\"rssi\":" + String(WiFi.RSSI()) + ",\"reconnects\":" + String(m.wifiReconnects) + "},";
   out += "\"loopMaxGapMs\":" + String(m.loopMaxGapMs) + ",";
