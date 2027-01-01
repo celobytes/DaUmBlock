@@ -121,12 +121,14 @@ struct DnsPendingSlot {
   char domain[64];
   uint8_t queryCopy[DNS_PENDING_QUERY_MAX];
   uint16_t queryLen;
+  uint8_t cacheEpoch;     // cache generation when the query left (see AdBlockDnsServer::cacheEpoch)
 };
 
 struct DohJob {
   bool used;
   bool whitelisted;
   bool noCache;
+  uint8_t cacheEpoch;
   uint32_t clientIp;
   uint16_t clientPort;
   uint16_t origTxId;
@@ -144,6 +146,7 @@ struct DohReply {
   uint8_t failCode; // 0 = answer in buf; otherwise buf holds the query for the fallback path
   bool whitelisted;
   bool noCache;
+  uint8_t cacheEpoch;
   uint32_t clientIp;
   uint16_t clientPort;
   uint16_t origTxId;
@@ -337,7 +340,15 @@ public:
     clearCache();
   }
 
+  // Bumped on every cache wipe. A query is filtered when it arrives and its
+  // answer cached when it comes back; if the cache was wiped in between (filter
+  // turned back on, lists synced, upstream changed), that answer was decided
+  // under the old rules and must not be cached, or it would be served for its
+  // whole TTL without ever meeting the current filter.
+  uint8_t cacheEpoch = 0;
+
   void clearCache() {
+    cacheEpoch++;
     if (cache) memset(cache, 0, DNS_CACHE_SLOTS * sizeof(DnsCacheEntry));
   }
 
@@ -564,6 +575,7 @@ private:
         j.used = true;
         j.whitelisted = whitelisted;
         j.noCache = noCache;
+        j.cacheEpoch = cacheEpoch;
         j.clientIp = cip;
         j.clientPort = cport;
         j.origTxId = origTxId;
@@ -617,6 +629,7 @@ private:
       r.failCode = failCode;
       r.whitelisted = job.whitelisted;
       r.noCache = job.noCache;
+      r.cacheEpoch = job.cacheEpoch;
       r.clientIp = job.clientIp;
       r.clientPort = job.clientPort;
       r.origTxId = job.origTxId;
@@ -668,9 +681,10 @@ private:
         // Transparent failover to fast UDP upstream so the client NEVER loses internet!
         if (gConfig.upstreamMode == 0) gStats.metrics.plaintextFallback++;
         forwardQueryViaUdp(r.clientIp, r.clientPort, r.origTxId, r.qtype,
-                           r.whitelisted, r.noCache, r.startMs, r.domain, r.qkey, r.buf, r.len);
+                           r.whitelisted, r.noCache || r.cacheEpoch != cacheEpoch,
+                           r.startMs, r.domain, r.qkey, r.buf, r.len);
       } else if (r.len >= 12) {
-        if (!r.noCache) storeInCache(r.qkey, r.buf, r.len);
+        if (!r.noCache && r.cacheEpoch == cacheEpoch) storeInCache(r.qkey, r.buf, r.len);
         int outLen = r.len;
         if (outLen > (int)r.clientMaxUdp) {
           // Bigger than the client can take over UDP: send a proper truncated answer.
@@ -1490,6 +1504,7 @@ private:
     s.active = true;
     s.whitelisted = whitelisted;
     s.noCache = noCache;
+    s.cacheEpoch = cacheEpoch;
     s.retriedSecondary = false;
     s.clientIp = cip;
     s.clientPort = cport;
@@ -1690,7 +1705,7 @@ private:
           return;
         }
 
-        if (!s.noCache) storeInCache(s.qkey, pktBuf, len);
+        if (!s.noCache && s.cacheEpoch == cacheEpoch) storeInCache(s.qkey, pktBuf, len);
 
         pktBuf[0] = (uint8_t)(s.origTxId >> 8);
         pktBuf[1] = (uint8_t)(s.origTxId & 0xFF);
