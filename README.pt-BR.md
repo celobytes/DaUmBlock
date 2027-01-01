@@ -260,18 +260,20 @@ Para recompilar os binários dos 5 chips para o GitHub Pages após alterar o có
 
 **Testes:** `tests/host/run.sh` roda no seu computador os testes da lógica pura (leitura de pacotes DNS, checagem de URL, hash, buscas).
 
-**Perfis de compilação:** o mesmo código gera dois perfis, escolhidos pelo chip (veja `profile.h`).
+**Perfis de compilação:** o mesmo código gera três perfis (veja `profile.h`). O chip escolhe entre LITE e COMPACT; o FULL só entra por flag.
 
-| | LITE (ESP32-C3, C6, S2) | FULL (ESP32 clássico, ESP32-S3) |
-| :--- | :--- | :--- |
-| Papel | Hardware de referência do projeto | Folga das placas de dois núcleos |
-| Serviço DNS | Laço principal (o painel web roda em tarefa própria) | Tarefa própria fixada em um núcleo |
-| Cache de respostas | 32 entradas | 64 entradas, respostas maiores |
-| Filtro Bloom | 16 KB, 2 sondas | 32 KB, 3 sondas (menos buscas na flash) |
-| Registro de consultas / aparelhos | 60 + 80 entradas / 28 | 120 + 120 entradas / 48 |
-| Prometheus em `/metrics` | Não | Sim (token bearer) |
+| | COMPACT (ESP32 clássico, S2) | LITE (ESP32-C3, C6, S3) | FULL (só por flag) |
+| :--- | :--- | :--- | :--- |
+| Papel | Chips com menos memória de dados | Hardware de referência do projeto | Placas com memória sobrando (PSRAM) |
+| Serviço DNS | Laço principal | Laço principal | Tarefa própria fixada em um núcleo |
+| Cache de respostas | 32 entradas (S2: 12) | 32 entradas | 64 entradas, respostas maiores |
+| Filtro Bloom | 8 KB, 1 sonda | 16 KB, 2 sondas | 32 KB, 3 sondas |
+| Registro de consultas / aparelhos | 40 + 40 entradas / 28 (S2: 20 + 24 / 16) | 60 + 80 entradas / 28 | 120 + 120 entradas / 48 |
+| Prometheus em `/metrics` | Não | Não | Sim (token bearer) |
 
-Force um perfil com `-DDAUMBLOCK_PROFILE_FULL=1` ou `-DDAUMBLOCK_PROFILE_LITE=1`.
+Nos três, o painel web roda em tarefa própria. Force um perfil com `-DDAUMBLOCK_PROFILE_COMPACT=1`, `-DDAUMBLOCK_PROFILE_LITE=1` ou `-DDAUMBLOCK_PROFILE_FULL=1`.
+
+**Por que o ESP32 clássico usa o perfil menor:** medido em um ESP32-D0WD-V3 sem PSRAM, sobram cerca de 70 KB de memória de dados com o Wi-Fi ligado, e baixar uma lista por TLS ocupa uns 55 KB disso. O perfil FULL custa cerca de 65 KB a mais que o LITE: nesse chip ele deixou menos de 1 KB livre e a placa parou de responder na rede. Com o perfil COMPACT a mesma placa fica com cerca de 77 KB livres em repouso e atende painel e DNS durante a atualização das listas. O ESP32-S2 não foi medido e fica com as menores tabelas. Por isso o FULL nunca é escolhido sozinho; use-o só em uma placa cuja memória livre você mediu (*Configurações > Diagnóstico*).
 
 **Limites conhecidos:**
 - O bloqueio por lista pausa enquanto as listas baixam (cerca de um minuto por dia): a flash não comporta a lista antiga e a nova ao mesmo tempo. Se o download nem começa, a lista antiga é mantida.

@@ -260,18 +260,20 @@ To rebuild all 5 chip binaries for GitHub Pages after code changes, run `build-w
 
 **Tests:** `tests/host/run.sh` runs the unit tests of the pure logic (DNS parsing, URL checks, hashing, lookups) on your computer.
 
-**Build profiles:** the same source builds two profiles, chosen from the chip (see `profile.h`).
+**Build profiles:** the same source builds three profiles (see `profile.h`). The chip picks LITE or COMPACT; FULL is opt-in.
 
-| | LITE (ESP32-C3, C6, S2) | FULL (classic ESP32, ESP32-S3) |
-| :--- | :--- | :--- |
-| Role | Reference hardware of the project | Extra headroom of dual-core boards |
-| DNS service | Main loop (the web panel runs in its own task) | Own task pinned to a core |
-| Answer cache | 32 entries | 64 entries, larger answers |
-| Bloom filter | 16 KB, 2 probes | 32 KB, 3 probes (fewer flash lookups) |
-| Query log / devices | 60 + 80 entries / 28 | 120 + 120 entries / 48 |
-| Prometheus `/metrics` | No | Yes (bearer token) |
+| | COMPACT (classic ESP32, S2) | LITE (ESP32-C3, C6, S3) | FULL (build flag only) |
+| :--- | :--- | :--- | :--- |
+| Role | Chips with the least data memory | Reference hardware of the project | Boards with memory to spare (PSRAM) |
+| DNS service | Main loop | Main loop | Own task pinned to a core |
+| Answer cache | 32 entries (S2: 12) | 32 entries | 64 entries, larger answers |
+| Bloom filter | 8 KB, 1 probe | 16 KB, 2 probes | 32 KB, 3 probes |
+| Query log / devices | 40 + 40 entries / 28 (S2: 20 + 24 / 16) | 60 + 80 entries / 28 | 120 + 120 entries / 48 |
+| Prometheus `/metrics` | No | No | Yes (bearer token) |
 
-Force a profile with `-DDAUMBLOCK_PROFILE_FULL=1` or `-DDAUMBLOCK_PROFILE_LITE=1`.
+In all three the web panel runs in its own task. Force a profile with `-DDAUMBLOCK_PROFILE_COMPACT=1`, `-DDAUMBLOCK_PROFILE_LITE=1` or `-DDAUMBLOCK_PROFILE_FULL=1`.
+
+**Why the classic ESP32 gets the smaller profile:** measured on an ESP32-D0WD-V3 without PSRAM, about 70 KB of data memory is left once Wi-Fi is up, and downloading a list over TLS takes about 55 KB of that. FULL costs about 65 KB more than LITE: on that chip it left under 1 KB free and the board stopped answering on the network. With COMPACT the same board keeps about 77 KB free when idle and serves the panel and DNS while lists update. The ESP32-S2 was not measured and keeps the smallest tables. So FULL is never picked automatically; use it only on a board whose free memory you measured (*Configurações > Diagnóstico*).
 
 **Known limits:**
 - List blocking pauses while lists download (about a minute a day): flash cannot hold the old and the new store at once. The old store is kept if the download never starts.
