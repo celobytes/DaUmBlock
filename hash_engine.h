@@ -811,7 +811,7 @@ private:
 
     Serial.printf("[SYNC] Pipeline start (%s) | heap=%lu | stackHWM=%u\n",
                   incremental ? "incremental" : "full",
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
     uint8_t enabledTotal = 0;
     for (uint8_t i = 0; i < gConfig.listCount; i++) {
@@ -860,7 +860,7 @@ private:
     // separate buffer instead and keep blocking until the store is swapped.
     uint64_t *heapBuckets = nullptr;
 #if DAUMBLOCK_FILTER_DURING_SYNC
-    if (!willDeleteEarly && hashStoreReady && ESP.getMaxAllocHeap() > (SYNC_BUCKET_BUF_BYTES + 96U * 1024U)) {
+    if (!willDeleteEarly && hashStoreReady && dataHeapLargest() > (SYNC_BUCKET_BUF_BYTES + 96U * 1024U)) {
       heapBuckets = (uint64_t *)heap_caps_aligned_alloc(8, SYNC_BUCKET_BUF_BYTES, MALLOC_CAP_8BIT);
     }
 #endif
@@ -982,7 +982,7 @@ private:
     safeStrCopy(sync.message, "Ordenando e removendo duplicatas em hash...", sizeof(sync.message));
     Serial.printf("[SYNC] Fase 2 (%s): ordenando buckets | heap=%lu | stackHWM=%u\n",
                   incremental ? "merge" : "full",
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
     uint32_t newOffsets[HASH_BUCKETS + 1];
     memset(newOffsets, 0, sizeof(newOffsets));
@@ -1105,7 +1105,7 @@ private:
     }
     finishSyncMetrics(syncStartMs, sync.hadError);
     Serial.printf("[SYNC] Concluido: %lu hashes unicos | heap=%lu | stackHWM=%u\n",
-                  (unsigned long)totalHashes, (unsigned long)ESP.getFreeHeap(),
+                  (unsigned long)totalHashes, (unsigned long)dataHeapFree(),
                   (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
     // Resume DoH before reporting "not running": a queued resync may start right after.
@@ -1124,7 +1124,7 @@ private:
     if ((sync.linesParsed % 5000UL) == 0) {
       Serial.printf("[SYNC] %s: %lu linhas, %lu hashes | heap=%lu | stackHWM=%u\n",
                     sync.currentListName, (unsigned long)sync.linesParsed, (unsigned long)sync.hashesCollected,
-                    (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                    (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
     }
     if (extractBlocklistDomain(lineBuf, norm, 128)) {
       uint64_t h = fnv1a64(norm);
@@ -1187,7 +1187,7 @@ private:
         int code = http.GET();
         httpCodeOut = (int16_t)code;
         Serial.printf("[SYNC] GET %s -> HTTP %d (len=%d, heap=%lu)\n",
-                      url, code, http.getSize(), (unsigned long)ESP.getFreeHeap());
+                      url, code, http.getSize(), (unsigned long)dataHeapFree());
 
         if (code != HTTP_CODE_OK) {
           sync.hadError = true;
@@ -1288,7 +1288,7 @@ private:
     delete plainClient;
     Serial.printf("[SYNC] Lista '%s': %lu dominios extraidos | heap=%lu | stackHWM=%u\n",
                   sync.currentListName, (unsigned long)listDomains,
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
     return listDomains;
   }
 };

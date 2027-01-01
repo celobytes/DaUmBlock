@@ -264,9 +264,9 @@ void startHomeNetworkServices() {
   gDnsServer.begin(false);
 
   Serial.printf("[NET] DaUmBlock online! Painel & DNS (Porta 53): http://%s\n", WiFi.localIP().toString().c_str());
-  Serial.printf("[DNS] Modo: %s | Hashes: %lu | RAM livre: %lu B\n",
+  Serial.printf("[DNS] Modo: %s | Hashes: %lu | RAM de dados livre: %lu B\n",
                 gConfig.upstreamMode == 0 ? "DoH (HTTPS Privado)" : "UDP 53",
-                (unsigned long)gHashEngine.totalHashes, (unsigned long)ESP.getFreeHeap());
+                (unsigned long)gHashEngine.totalHashes, (unsigned long)dataHeapFree());
 
   if (gHashEngine.totalHashes == 0 || gConfig.lastSyncEpoch == 0) {
     gAutoBootSyncAtMs = millis() + 4000UL;

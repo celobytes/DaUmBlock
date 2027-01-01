@@ -8,20 +8,35 @@
 // ============================================================================
 // DaUmBlock build profiles
 // ----------------------------------------------------------------------------
-// LITE  ESP32-C3 / ESP32-C6 / ESP32-S2. The reference hardware of the project:
-//       single core, ~400 KB RAM, 4 MB flash. Everything is sized for it.
-// FULL  Classic ESP32 (WROOM-32) and ESP32-S3: dual core and more RAM, so DNS
-//       runs in its own task, tables are bigger and the Bloom filter is 2x
-//       larger (fewer flash lookups). Sized for boards WITHOUT PSRAM: the
-//       extra tables cost about 60 KB of heap.
+// LITE     ESP32-C3 / ESP32-C6 / ESP32-S3. ESP32-C3 is the reference hardware
+//          of the project and everything is sized for it.
+// COMPACT  Classic ESP32 (WROOM-32) and ESP32-S2. Measured on a classic ESP32
+//          (D0WD-V3, no PSRAM): the chip has 520 KB of SRAM, but only about
+//          70 KB of data heap is left once Wi-Fi is up, and a list download
+//          over TLS takes about 55 KB of that. Tables are smaller here.
+// FULL     Opt-in only. Bigger tables, DNS in its own task, /metrics. It costs
+//          about 65 KB more data heap than LITE. On a classic ESP32 that left
+//          under 1 KB free and the network stopped answering, so it is never
+//          picked automatically: build it for a board you measured (one with
+//          PSRAM, or an ESP32-S3 with enough free heap) with the flag below.
 //
 // The profile is picked from the chip. Force one with a build flag:
-//   -DDAUMBLOCK_PROFILE_FULL=1   or   -DDAUMBLOCK_PROFILE_LITE=1
+//   -DDAUMBLOCK_PROFILE_FULL=1, -DDAUMBLOCK_PROFILE_LITE=1 or -DDAUMBLOCK_PROFILE_COMPACT=1
 // Any individual value below can also be overridden with -D.
 // ============================================================================
-#if !defined(DAUMBLOCK_PROFILE_FULL) && !defined(DAUMBLOCK_PROFILE_LITE)
-  #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S3)
-    #define DAUMBLOCK_PROFILE_FULL 1
+#include <esp_heap_caps.h>
+
+// Heap that can hold data. ESP.getFreeHeap() also counts memory only code can
+// use (about 37 KB on the classic ESP32), which made a device with no RAM left
+// look like it had 40 KB free.
+inline uint32_t dataHeapFree()    { return (uint32_t)heap_caps_get_free_size(MALLOC_CAP_8BIT); }
+inline uint32_t dataHeapMinFree() { return (uint32_t)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT); }
+inline uint32_t dataHeapLargest() { return (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT); }
+inline uint32_t dataHeapTotal()   { return (uint32_t)heap_caps_get_total_size(MALLOC_CAP_8BIT); }
+
+#if !defined(DAUMBLOCK_PROFILE_FULL) && !defined(DAUMBLOCK_PROFILE_LITE) && !defined(DAUMBLOCK_PROFILE_COMPACT)
+  #if defined(CONFIG_IDF_TARGET_ESP32) || defined(CONFIG_IDF_TARGET_ESP32S2)
+    #define DAUMBLOCK_PROFILE_COMPACT 1
   #else
     #define DAUMBLOCK_PROFILE_LITE 1
   #endif
@@ -72,24 +87,9 @@
   #ifndef BUCKET_BUF_HASHES
     #define BUCKET_BUF_HASHES       64U
   #endif
-#elif defined(CONFIG_IDF_TARGET_ESP32S2)
-  // ESP32-S2 has the smallest DRAM of the family: compact tables.
-  #define DAUMBLOCK_PROFILE_NAME "lite-s2"
-  #ifndef DNS_PENDING_SLOTS
-    #define DNS_PENDING_SLOTS       8
-  #endif
-  #ifndef DNS_CACHE_SLOTS
-    #define DNS_CACHE_SLOTS         12
-  #endif
-  #ifndef QUERY_LOG_SIZE
-    #define QUERY_LOG_SIZE          20
-  #endif
-  #ifndef BLOCKED_LOG_SIZE
-    #define BLOCKED_LOG_SIZE        24
-  #endif
-  #ifndef MAX_KNOWN_CLIENTS
-    #define MAX_KNOWN_CLIENTS       16
-  #endif
+#elif defined(DAUMBLOCK_PROFILE_COMPACT) && DAUMBLOCK_PROFILE_COMPACT
+  // Classic ESP32 and ESP32-S2: the least data heap of the family.
+  #define DAUMBLOCK_PROFILE_NAME "compact"
   #ifndef BLOOM_BYTES
     #define BLOOM_BYTES             8192U
   #endif
@@ -98,6 +98,34 @@
   #endif
   #ifndef BUCKET_BUF_HASHES
     #define BUCKET_BUF_HASHES       32U
+  #endif
+  #if defined(CONFIG_IDF_TARGET_ESP32S2)
+    // Never measured on hardware: kept at the smallest tables.
+    #ifndef DNS_PENDING_SLOTS
+      #define DNS_PENDING_SLOTS     8
+    #endif
+    #ifndef DNS_CACHE_SLOTS
+      #define DNS_CACHE_SLOTS       12
+    #endif
+    #ifndef QUERY_LOG_SIZE
+      #define QUERY_LOG_SIZE        20
+    #endif
+    #ifndef BLOCKED_LOG_SIZE
+      #define BLOCKED_LOG_SIZE      24
+    #endif
+    #ifndef MAX_KNOWN_CLIENTS
+      #define MAX_KNOWN_CLIENTS     16
+    #endif
+  #else
+    // Classic ESP32, measured: the in-flight table and the answer cache keep
+    // the LITE sizes (they decide how many queries are dropped in a burst);
+    // the logs shown in the panel are shorter.
+    #ifndef QUERY_LOG_SIZE
+      #define QUERY_LOG_SIZE        40
+    #endif
+    #ifndef BLOCKED_LOG_SIZE
+      #define BLOCKED_LOG_SIZE      40
+    #endif
   #endif
 #else
   #define DAUMBLOCK_PROFILE_NAME "lite"

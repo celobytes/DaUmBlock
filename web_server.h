@@ -586,8 +586,8 @@ inline void handleDashboard() {
 
   out += "\"uptimeSec\":" + String((uint32_t)uptimeSeconds()) + ",";
   out += "\"chipModel\":\""; appendJsonEscaped(out, ESP.getChipModel()); out += "\",";
-  out += "\"freeHeap\":" + String(ESP.getFreeHeap()) + ",";
-  out += "\"totalHeap\":" + String(ESP.getHeapSize()) + ",";
+  out += "\"freeHeap\":" + String(dataHeapFree()) + ",";
+  out += "\"totalHeap\":" + String(dataHeapTotal()) + ",";
   out += "\"fsUsed\":" + String(fsUsedBytesCached()) + ",";
   out += "\"fsTotal\":" + String(LittleFS.totalBytes()) + ",";
   out += "\"cacheUsed\":" + String(gDnsServer.getCacheUsedCount()) + ",";
@@ -1281,8 +1281,8 @@ inline void handleMetrics() {
   out += "\"boots\":" + String(m.bootCount) + ",\"crashes\":" + String(m.crashCount) + ",";
   out += "\"resetReason\":" + String((int)esp_reset_reason()) + ",";
 
-  out += "\"heap\":{\"free\":" + String(ESP.getFreeHeap()) + ",\"min\":" + String(ESP.getMinFreeHeap()) +
-         ",\"largest\":" + String(ESP.getMaxAllocHeap()) + ",\"total\":" + String(ESP.getHeapSize()) + "},";
+  out += "\"heap\":{\"free\":" + String(dataHeapFree()) + ",\"min\":" + String(dataHeapMinFree()) +
+         ",\"largest\":" + String(dataHeapLargest()) + ",\"total\":" + String(dataHeapTotal()) + "},";
   out += "\"stack\":{\"loop\":" + String(gLoopTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gLoopTaskHandle) : 0U) +
          ",\"web\":" + String(gWebTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gWebTaskHandle) : 0U) +
          ",\"doh\":" + String(gDnsServer.dohTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gDnsServer.dohTaskHandle) : 0U) +
@@ -1423,9 +1423,9 @@ inline void handlePrometheus() {
   promLine(out, "bloom_tests_total", "counter", m.bloomTests);
   promLine(out, "bloom_pass_total", "counter", m.bloomPass);
   promLine(out, "blocklist_hashes", "gauge", gHashEngine.totalHashes);
-  promLine(out, "heap_free_bytes", "gauge", ESP.getFreeHeap());
-  promLine(out, "heap_min_free_bytes", "gauge", ESP.getMinFreeHeap());
-  promLine(out, "heap_largest_block_bytes", "gauge", ESP.getMaxAllocHeap());
+  promLine(out, "heap_free_bytes", "gauge", dataHeapFree());
+  promLine(out, "heap_min_free_bytes", "gauge", dataHeapMinFree());
+  promLine(out, "heap_largest_block_bytes", "gauge", dataHeapLargest());
   promLine(out, "wifi_reconnects_total", "counter", m.wifiReconnects);
   promLine(out, "loop_max_gap_ms", "gauge", m.loopMaxGapMs);
   promLine(out, "boots_total", "counter", m.bootCount);
