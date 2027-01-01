@@ -456,6 +456,31 @@ void maintainWifi24x7() {
   }
 }
 
+// With no data memory left the Wi-Fi stack stops moving packets without any
+// crash: the device stays associated to the router but answers nothing, and the
+// task watchdog never fires (seen on a classic ESP32 with tables that were too
+// big). Only a restart brings it back, so restart when the heap stays nearly
+// empty for two minutes. A list sync is excluded: it runs low on purpose.
+#define LOW_HEAP_BYTES     4096U
+#define LOW_HEAP_HOLD_MS   120000UL
+void maintainLowMemoryGuard() {
+  static uint32_t lowSinceMs = 0;
+  if (gHashEngine.sync.running || dataHeapFree() >= LOW_HEAP_BYTES) {
+    lowSinceMs = 0;
+    return;
+  }
+  uint32_t now = millis();
+  if (lowSinceMs == 0) {
+    lowSinceMs = now ? now : 1;
+    return;
+  }
+  if (now - lowSinceMs < LOW_HEAP_HOLD_MS) return;
+  Serial.printf("[MEM] Memoria de dados esgotada (%lu B livres ha 2 min). Reiniciando...\n",
+                (unsigned long)dataHeapFree());
+  gStats.saveToFlash();
+  ESP.restart();
+}
+
 void checkScheduledBlocklistSync() {
   if (gApSetupMode || gConfig.autoUpdateMode == 0 || gHashEngine.sync.running) return;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -548,6 +573,7 @@ void loop() {
     checkScheduledBlocklistSync();
     gStats.periodicSave();
     maintainAuthTimers();
+    maintainLowMemoryGuard();
     updateStatusLed();
   }
 
