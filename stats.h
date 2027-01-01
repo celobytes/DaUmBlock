@@ -362,11 +362,23 @@ public:
     data.dailyHistory[target].blocked = isBlocked ? 1 : 0;
   }
 
+  // Seconds since a client last asked anything, or -1 when nobody has since power-on.
+  // Lifetime totals survive reboots, so they cannot tell whether the house is
+  // using this device as its DNS right now.
+  uint32_t lastQueryMs = 0;
+  bool sawQuery = false;
+  int32_t queryIdleSeconds() const {
+    if (!sawQuery) return -1;
+    return (int32_t)((millis() - lastQueryMs) / 1000UL);
+  }
+
   void recordQuery(const char *domain, uint32_t clientIp, uint16_t qtype, uint8_t status,
                    uint16_t latencyMs, uint8_t path = LP_LOCAL) {
     rotateHourlyIfNeeded();
     touchKnownClient(clientIp);
 
+    lastQueryMs = millis();
+    sawQuery = true;
     data.totalQueries++;
     data.totalLatencyMs += latencyMs;
     recordLatency(path, latencyMs);

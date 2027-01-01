@@ -182,6 +182,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary-light);box-sh
 .pulse-dot{width:9px;height:9px;border-radius:999px;background:var(--primary-light);display:inline-block;margin-right:8px;vertical-align:middle;animation:pulseRing 2.2s infinite}
 .hero-card.paused .pulse-dot{background:var(--warn);animation:none}
 .hero-card.off .pulse-dot{background:var(--danger);animation:none}
+.hero-card.stale{border-left-color:var(--danger)}
+.hero-card.stale .hero-shield{background:var(--danger-soft)}
+.hero-card.stale .pulse-dot{background:var(--danger);animation:none}
+.prot-btn:disabled{opacity:.5;cursor:not-allowed}
 .hero-title{font-size:19px;font-weight:800;color:var(--text);letter-spacing:-.025em;display:flex;align-items:center}
 .hero-sub{font-size:13.5px;color:var(--muted);margin-top:3px}
 .hero-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -1618,10 +1622,19 @@ function setDonut(ringId, pctId, pct){
 }
 
 // ==================== DASHBOARD & DEVICES ====================
+function fmtIdle(sec){
+  const m = Math.floor(sec/60);
+  if(m < 120) return `${m} min`;
+  const h = Math.floor(m/60);
+  return h < 48 ? `${h} h` : `${Math.floor(h/24)} dias`;
+}
 async function loadDashboard(){
   try{
     const d = await api('/api/dashboard');
     gState.dashData = d;
+    gState.dashFails = 0; gState.dashAt = Date.now();
+    $('hero-card').classList.remove('stale');
+    $('prot-btn').disabled = false;
     gState.ip = d.ip; gState.hostname = d.hostname;
     $('sb-ip').textContent = d.ip;
     $('mb-ip').textContent = d.ip;
@@ -1653,6 +1666,15 @@ async function loadDashboard(){
         $('hero-title').textContent = `Filtro pausado (${mins} min restantes)`;
         $('hero-sub').textContent = 'Sua internet continua funcionando normalmente — o bloqueio volta sozinho ao fim do tempo';
       }
+    } else if(d.queryIdleSec === -1){
+      // Filter on, but no device has used this board as DNS since it powered up.
+      hc.classList.add('paused');
+      $('hero-title').textContent = 'Aguardando consultas DNS';
+      $('hero-sub').textContent = `Nenhum aparelho usou esta placa como DNS desde que ela ligou. Aponte o DNS do roteador para ${d.ip}.`;
+    } else if(d.queryIdleSec >= 1800){
+      hc.classList.add('paused');
+      $('hero-title').textContent = `Sem consultas DNS há ${fmtIdle(d.queryIdleSec)}`;
+      $('hero-sub').textContent = `Se há aparelhos ligados, confira se o roteador ainda entrega ${d.ip} como DNS (um DNS alternativo ou o IPv6 podem desviar as consultas).`;
     } else {
       $('hero-title').textContent = 'Sua casa está protegida';
       $('hero-sub').textContent = `${fmtNum(d.blockedQueries)} anúncios e ameaças bloqueados em ${devCnt} ${devCnt===1?'dispositivo':'dispositivos'} ativos`;
@@ -1714,7 +1736,20 @@ async function loadDashboard(){
     renderTopList('top-queried', d.topQueried||[], false);
     renderDevices(d.topClients||[]);
     updateGuideIps();
-  }catch(e){}
+  }catch(e){
+    // Two misses in a row (about 12 s): stop presenting old numbers as current.
+    if(e && e.message === 'unauthorized') return;
+    gState.dashFails = (gState.dashFails||0) + 1;
+    if(gState.dashFails < 2) return;
+    const hc = $('hero-card');
+    hc.classList.remove('paused','off');
+    hc.classList.add('stale');
+    $('prot-btn').disabled = true;
+    $('hero-title').textContent = 'Sem resposta da placa';
+    $('hero-sub').textContent = gState.dashAt
+      ? `Os números abaixo são de ${new Date(gState.dashAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}. Tentando reconectar...`
+      : 'Não foi possível carregar os dados. Tentando reconectar...';
+  }
 }
 
 function setChartMode(m){

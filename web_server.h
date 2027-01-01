@@ -574,6 +574,7 @@ inline void handleDashboard() {
   out += "\"pauseRemainingSec\":" + String(pauseRem) + ",";
 
   out += "\"totalQueries\":" + String(gStats.data.totalQueries) + ",";
+  out += "\"queryIdleSec\":" + String(gStats.queryIdleSeconds()) + ",";
   out += "\"blockedQueries\":" + String(gStats.data.blockedQueries) + ",";
   out += "\"blockedPct\":" + String(gStats.getBlockedPercent(), 2) + ",";
   out += "\"avgLatencyMs\":" + String(gStats.getAvgLatencyMs(), 2) + ",";
