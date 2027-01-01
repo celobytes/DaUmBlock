@@ -325,6 +325,31 @@ inline void generateRandomHex(char *out, size_t numHexChars) {
   out[numHexChars] = '\0';
 }
 
+// The recovery AP leads to the panel, so it is never left open. When the owner
+// has not chosen a WPA2 password, this per-device one is used. It is created on
+// first use (the radio is on by then, which esp_random() needs), kept in NVS,
+// shown in the panel to the logged-in owner and printed on the serial console.
+#define RECOVERY_PASS_LEN 12
+inline const char *getRecoveryApPassword() {
+  static char pass[RECOVERY_PASS_LEN + 1] = "";
+  StateLock lock;
+  if (pass[0] != '\0') return pass;
+  Preferences prefs;
+  bool opened = prefs.begin("daumblock", false);
+  String saved = opened ? prefs.getString("recpass", "") : String();
+  if (saved.length() == RECOVERY_PASS_LEN) {
+    safeStrCopy(pass, saved.c_str(), sizeof(pass));
+  } else {
+    // No 0/o, 1/i/l: it is typed by hand on a phone.
+    static const char alphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (int i = 0; i < RECOVERY_PASS_LEN; i++) pass[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
+    pass[RECOVERY_PASS_LEN] = '\0';
+    if (opened) prefs.putString("recpass", pass);
+  }
+  if (opened) prefs.end();
+  return pass;
+}
+
 inline void computePasswordHash(uint8_t algo, const char *salt, const char *password, char *outHex65) {
   uint8_t hash[32];
   if (algo == PASS_ALGO_PBKDF2_SHA256) {
@@ -701,10 +726,11 @@ inline void factoryResetSystem() {
   // It is erased right before the reboot (see loop()), so the panel still gets its answer.
   gWifiErasePending = true;
   {
-    // The /metrics bearer token lives in NVS, outside LittleFS.
+    // The /metrics token and the recovery AP password live in NVS, outside LittleFS.
     Preferences prefs;
     if (prefs.begin("daumblock", false)) {
       prefs.remove("mtoken");
+      prefs.remove("recpass");
       prefs.end();
     }
   }

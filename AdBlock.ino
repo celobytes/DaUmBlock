@@ -150,10 +150,17 @@ void initHardwareWatchdog() {
 #endif
 }
 
-// Start AP using user's custom SSID, WPA2 password (if set) and Hidden SSID option
-void startSecuredSoftAp(const char *fallbackSsid) {
+// Start AP using user's custom SSID, WPA2 password (if set) and Hidden SSID option.
+// The first-setup AP may be open (there is no account yet and creating one needs
+// the BOOT button); the recovery AP gives access to a configured panel, so it
+// always gets a password: the owner's, or the one generated for this device.
+void startSecuredSoftAp(const char *fallbackSsid, bool requirePassword) {
   const char *ssid = (gConfig.apSsid[0] != '\0') ? gConfig.apSsid : fallbackSsid;
   const char *pass = (strlen(gConfig.apPass) >= 8) ? gConfig.apPass : nullptr;
+  if (!pass && requirePassword) {
+    pass = getRecoveryApPassword();
+    Serial.printf("[AP] Senha do Wi-Fi de recuperacao desta placa: %s\n", pass);
+  }
   int hidden = gConfig.apHidden ? 1 : 0;
 
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
@@ -229,7 +236,7 @@ void startSetupApMode() {
   gApSetupMode = true;
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);
-  startSecuredSoftAp("DáUmBlock-Setup");
+  startSecuredSoftAp("DáUmBlock-Setup", false);
   gDnsServer.begin(true, IPAddress(192, 168, 4, 1));
 }
 
@@ -444,7 +451,7 @@ void maintainWifi24x7() {
     if (gConfig.recoveryApEnabled && !gRecoveryApStarted && (now - gWifiDisconnectedSinceMs > 120000UL)) {
       gRecoveryApStarted = true;
       WiFi.mode(WIFI_AP_STA);
-      startSecuredSoftAp("DáUmBlock-Recovery");
+      startSecuredSoftAp("DáUmBlock-Recovery", true);
     }
   }
 }

@@ -1057,6 +1057,10 @@ inline void handleGetSettings() {
   out += "\"apSsid\":\""; appendJsonEscaped(out, gConfig.apSsid); out += "\",";
   out += "\"apHidden\":" + String(gConfig.apHidden ? "true" : "false") + ",";
   out += "\"recoveryApEnabled\":" + String(gConfig.recoveryApEnabled ? "true" : "false") + ",";
+  // With no WPA2 password chosen, the recovery AP uses the one generated for this device.
+  bool apPassSet = strlen(gConfig.apPass) >= 8;
+  out += "\"apPassSet\":" + String(apPassSet ? "true" : "false") + ",";
+  out += "\"recoveryPass\":\""; if (!apPassSet) out += getRecoveryApPassword(); out += "\",";
   out += "\"wifiSsid\":\""; appendJsonEscaped(out, gConfig.wifiSsid); out += "\",";
   out += "\"hostname\":\""; appendJsonEscaped(out, gConfig.hostname); out += "\",";
   out += "\"useStaticIp\":" + String(gConfig.useStaticIp ? "true" : "false") + ",";

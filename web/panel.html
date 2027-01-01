@@ -1043,12 +1043,13 @@ details.adv[open] summary{margin-bottom:12px}
               </div>
               <div class="field"><label>Nome da rede AP do ESP32</label><input id="set-apssid" type="text" placeholder="Ex: DáUmBlock-Privado"></div>
               <div class="field"><label>Senha WPA2 do AP (mín. 8 caracteres)</label><input id="set-appass" type="password" placeholder="Vazio = manter atual"></div>
+              <div id="set-recpass-row" class="card-sub hidden" style="margin:-4px 0 12px">Você ainda não definiu uma senha. O Wi-Fi de recuperação usa a senha gerada para esta placa: <strong id="set-recpass" class="mono" style="user-select:all"></strong>. Anote: sem ela, a saída é o reset de fábrica pelo botão BOOT.</div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
                 <div><strong>Ocultar SSID (Rede Oculta)</strong><div class="card-sub">Vizinhos não enxergam a rede ao buscar Wi-Fi</div></div>
                 <label class="switch"><input type="checkbox" id="set-aphidden"><span class="slider"></span></label>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-                <div><strong>AP de Recuperação se roteador cair</strong><div class="card-sub">Desative para segurança máxima (recuperação só pelo botão físico BOOT)</div></div>
+                <div><strong>AP de Recuperação se roteador cair</strong><div class="card-sub">Sempre protegido por senha. Desative para segurança máxima (recuperação só pelo botão físico BOOT)</div></div>
                 <label class="switch"><input type="checkbox" id="set-aprec"><span class="slider"></span></label>
               </div>
               <button class="btn btn-primary" onclick="saveApSecurity()">Salvar Segurança do AP</button>
@@ -2334,6 +2335,8 @@ async function loadSettings(){
   tzSel.value = String(s.tzOffset===undefined ? -3 : s.tzOffset);
   $('set-apssid').value = s.apSsid||'DáUmBlock-Setup';
   $('set-appass').value = '';
+  $('set-recpass').textContent = s.recoveryPass||'';
+  $('set-recpass-row').classList.toggle('hidden', !s.recoveryPass);
   $('set-aphidden').checked = !!s.apHidden;
   $('set-aprec').checked = !!s.recoveryApEnabled;
 
@@ -2504,7 +2507,7 @@ async function saveApSecurity(){
     apHidden:$('set-aphidden').checked?'1':'0', recAp:$('set-aprec').checked?'1':'0'
   });
   const r = await api('/api/settings/ap',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()});
-  if(r.ok){ $('set-appass').value=''; toast('Segurança do AP salva!'); }
+  if(r.ok){ $('set-appass').value=''; if(pass.length >= 8) $('set-recpass-row').classList.add('hidden'); toast('Segurança do AP salva!'); }
   else toast(r.error||'Erro ao salvar');
 }
 async function saveNetworkSettings(){
