@@ -761,6 +761,7 @@ inline void handleGetLists() {
         ",\"autoUpdateMode\":" + String(gConfig.autoUpdateMode) +
         ",\"capacity\":" + String((uint32_t)(HASH_BUCKETS * MAX_HASHES_PER_BUCKET)) +
         ",\"overCapacity\":" + String(gStats.metrics.domainsOverCapacity) +
+        ",\"syncing\":" + String(gHashEngine.sync.running ? "true" : "false") +
         ",\"lists\":[";
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     if (i > 0) out += ",";

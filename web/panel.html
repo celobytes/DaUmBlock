@@ -2054,21 +2054,33 @@ async function loadLists(){
 
   const tb = $('lists-body'); tb.innerHTML = '';
   (d.lists||[]).forEach((l,i)=>{
-    let st = '<span class="badge b-green">Aguardando</span>';
-    if(!l.enabled) st = '<span class="badge b-muted">Inativa</span>';
-    else if(l.httpCode === 200 || l.count > 0) st = '<span class="badge b-ok">OK</span>';
-    else if(l.httpCode !== 0) st = `<span class="badge b-red">Erro ${l.httpCode}</span>`;
+    const [cls, label, tip] = listStatus(l, d);
     const tr = document.createElement('tr');
     tr.innerHTML = `<td><label class="switch"><input type="checkbox" ${l.enabled?'checked':''}><span class="slider"></span></label></td>
       <td style="font-weight:700">${esc(l.name)}</td>
       <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.url)}">${esc(l.url)}</td>
       <td><span class="badge b-green tnum">${fmtNum(l.count)}</span></td>
-      <td>${st}</td>
+      <td><span class="badge ${cls}" title="${esc(tip)}">${esc(label)}</span></td>
       <td><button class="btn btn-danger btn-sm">Excluir</button></td>`;
     tr.querySelector('input').onchange = (ev)=>toggleList(i, ev.target.checked);
     tr.querySelector('button').onclick = ()=>confirmAction('Excluir lista?', `Remover "${l.name}"?`, ()=>deleteList(i));
     tb.appendChild(tr);
   });
+}
+// A failed download wins over everything else: the list is not in the filter.
+function listStatus(l, d){
+  if(!l.enabled) return ['b-muted', 'Inativa', 'Lista desativada.'];
+  const c = l.httpCode || 0;
+  if(c === 200 || (c === 0 && l.count > 0)) return ['b-ok', 'OK', 'Baixada e aplicada ao filtro.'];
+  if(c === 0){
+    if(!d.syncing && (d.overCapacity||0) > 0) return ['b-warn', 'Sem espaço', 'A placa encheu antes de chegar nesta lista.'];
+    return ['b-green', 'Aguardando', d.syncing ? 'Na fila desta atualização.' : 'Será baixada na próxima atualização.'];
+  }
+  let label = `Erro ${c}`, tip = `O servidor da lista respondeu HTTP ${c}.`;
+  if(c === -102){ label = 'Incompleta'; tip = 'O download foi cortado antes do fim.'; }
+  else if(c === -11){ label = 'Sem resposta'; tip = 'O servidor da lista demorou demais para responder.'; }
+  else if(c < 0){ label = 'Sem conexão'; tip = `Não foi possível conectar ao servidor da lista (código ${c}).`; }
+  return ['b-red', label, tip + ' Ela ficou de fora do filtro; a placa tenta de novo na próxima atualização.'];
 }
 async function toggleList(idx, en){
   await api('/api/lists/toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`idx=${idx}&enabled=${en?1:0}`});
