@@ -243,6 +243,15 @@ Only the official **esp32 by Espressif Systems** board package is needed.
    - **Partition Scheme:** **`Custom`** *(the `partitions.csv` in the sketch folder is used: two 1.6 MB app slots + LittleFS)*
 3. Click **Upload**.
 
+**Dependencies:** there are no external libraries. Everything the project uses (Wi-Fi, LittleFS, web server, mbedTLS, mDNS, OTA) ships with the Espressif board package.
+
+| To | You need |
+| :--- | :--- |
+| Build from the IDE | Arduino IDE 2 + the **esp32 by Espressif Systems** package |
+| Build from a terminal (`tools/build.sh`) | `arduino-cli`, Bash and the same package: `arduino-cli core install esp32:esp32` |
+| Change the panel (`tools/build_ui.py`) | Python 3 (standard library only) |
+| Run the tests (`tests/host/run.sh`) | A C++17 compiler (`g++` or `clang++`) and Python 3 |
+
 Use **esp32 core 3.3 or newer**: older cores build, but without certificate validation, and Wi-Fi OTA cannot authenticate (it needs the SHA-256 password scheme of core 3.3).
 
 To rebuild all 5 chip binaries for GitHub Pages after code changes, run `build-web-installer.bat` on Windows or `tools/build.sh --publish` on macOS / Linux (needs `arduino-cli`). `tools/build.sh` alone compiles every board and prints flash and RAM usage.

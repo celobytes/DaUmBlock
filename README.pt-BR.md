@@ -243,6 +243,15 @@ Apenas o pacote oficial de placas **esp32 by Espressif Systems** é necessário.
    - **Partition Scheme:** **`Custom`** *(usa o `partitions.csv` da pasta do sketch: dois slots de app de 1,6 MB + LittleFS)*
 3. Clique em **Upload**.
 
+**Dependências:** não há bibliotecas externas. O que o projeto usa (Wi-Fi, LittleFS, servidor web, mbedTLS, mDNS, OTA) já vem no pacote de placas da Espressif.
+
+| Para | Você precisa de |
+| :--- | :--- |
+| Compilar pela IDE | Arduino IDE 2 + pacote **esp32 by Espressif Systems** |
+| Compilar pelo terminal (`tools/build.sh`) | `arduino-cli`, Bash e o mesmo pacote: `arduino-cli core install esp32:esp32` |
+| Alterar o painel (`tools/build_ui.py`) | Python 3 (só a biblioteca padrão) |
+| Rodar os testes (`tests/host/run.sh`) | Um compilador C++17 (`g++` ou `clang++`) e Python 3 |
+
 Use o **core esp32 3.3 ou mais novo**: cores antigos compilam, mas sem validação de certificado, e o OTA por Wi-Fi não consegue autenticar (ele depende do esquema de senha com SHA-256 do core 3.3).
 
 Para recompilar os binários dos 5 chips para o GitHub Pages após alterar o código, execute `build-web-installer.bat` no Windows ou `tools/build.sh --publish` no macOS / Linux (precisa do `arduino-cli`). `tools/build.sh` sozinho compila todas as placas e mostra o uso de flash e RAM.
