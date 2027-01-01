@@ -4,6 +4,12 @@
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <esp_system.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <utility>
+#include <type_traits>
+#include "profile.h"
+#include "core_util.h"
 
 // ============================================================================
 // Multi-Board ESP32 Hardware Definitions — DaUmBlock
@@ -96,7 +102,9 @@ struct BlocklistSource {
   uint32_t lastUpdated;
 };
 
-struct AppConfig {
+// Layout persisted by firmware <= 3.2 (config v4..v7). NEVER change this struct:
+// new settings go into AppConfig below, so old files still load by prefix.
+struct AppConfigV7 {
   // Onboarding & Auth
   bool accountCreated;
   char adminUser[32];
@@ -156,6 +164,23 @@ struct AppConfig {
   BlocklistSource lists[MAX_BLOCKLISTS];
 };
 
+#define PASS_ALGO_LEGACY_SHA256  0   // single salted SHA-256 (firmware <= 3.2)
+#define PASS_ALGO_PBKDF2_SHA256  1   // PBKDF2-HMAC-SHA256, PBKDF2_ITERATIONS rounds
+#define PBKDF2_ITERATIONS        6000UL
+
+struct AppConfig : AppConfigV7 {
+  // --- config v8 (appended; AppConfigV7 is the unchanged prefix) ---
+  uint8_t passAlgo;        // PASS_ALGO_*
+  bool otaEnabled;         // Wi-Fi OTA updates (off by default)
+  char otaPassHash[65];    // SHA-256 hex of the OTA password (never the password itself)
+  bool tlsVerify;          // validate upstream TLS certificates (DoH + blocklists)
+  bool strictDoh;          // never fall back to plaintext DNS when DoH is selected
+  uint8_t reservedV8[24];  // room for future settings without another migration
+};
+
+static_assert(std::is_trivially_copyable<AppConfig>::value, "AppConfig is stored as raw bytes");
+static_assert(sizeof(AppConfig) > sizeof(AppConfigV7) && sizeof(AppConfig) < 65535, "config payload size");
+
 // Legacy v3 struct (had MAX_BLOCKLISTS = 14) for zero-data-loss migration!
 struct LegacyAppConfigV3 {
   bool accountCreated;
@@ -209,7 +234,58 @@ struct AuthSession {
 extern AppConfig gConfig;
 extern AuthSession gSessions[MAX_SESSIONS];
 extern SemaphoreHandle_t gFsMutex;
+extern SemaphoreHandle_t gStateMutex;
+extern bool gWifiErasePending;
 extern int16_t gListLastStatus[MAX_BLOCKLISTS];
+
+// ============================================================================
+// Shared-state lock. DNS, the web panel and the maintenance loop all touch the
+// same tables (config, stats, cache, rules). When DNS runs in its own task
+// (DAUMBLOCK_DNS_TASK) every one of them takes this recursive mutex first.
+// Lock order is always: gStateMutex -> gFsMutex. Never the other way round.
+// ============================================================================
+inline bool stateLockTake(uint32_t timeoutMs) {
+  if (!gStateMutex) return true;
+  return xSemaphoreTakeRecursive(gStateMutex, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
+}
+
+inline void stateLockGive() {
+  if (gStateMutex) xSemaphoreGiveRecursive(gStateMutex);
+}
+
+struct StateLock {
+  StateLock() { if (gStateMutex) xSemaphoreTakeRecursive(gStateMutex, portMAX_DELAY); }
+  ~StateLock() { stateLockGive(); }
+  StateLock(const StateLock &) = delete;
+  StateLock &operator=(const StateLock &) = delete;
+};
+
+// ============================================================================
+// TLS trust: validate upstream certificates with the CA bundle that ships in
+// the ESP32 Arduino core (>= 3.x). Detected at compile time, so older cores
+// still build; they fall back to unverified TLS and report it in the panel.
+// ============================================================================
+template <typename T>
+inline auto duAttachCaBundle(T &c, int) -> decltype(c.useBuiltinCACertBundle(), bool()) {
+  c.useBuiltinCACertBundle();
+  return true;
+}
+template <typename T>
+inline bool duAttachCaBundle(T &, long) { return false; }
+
+template <typename T>
+constexpr auto duHasCaBundle(int) -> decltype(std::declval<T &>().useBuiltinCACertBundle(), bool()) { return true; }
+template <typename T>
+constexpr bool duHasCaBundle(long) { return false; }
+
+inline bool tlsVerifySupported() { return duHasCaBundle<WiFiClientSecure>(0); }
+
+// Returns true when the connection will be certificate-validated.
+inline bool applyTlsTrust(WiFiClientSecure &c) {
+  if (gConfig.tlsVerify && duAttachCaBundle(c, 0)) return true;
+  c.setInsecure();
+  return false;
+}
 
 // ============================================================================
 // Utility & Security Validators
@@ -233,86 +309,9 @@ inline void appendJsonEscaped(String &out, const char *s) {
   }
 }
 
-inline void safeStrCopy(char *dst, const char *src, size_t dstSize) {
-  if (!dst || dstSize == 0) return;
-  if (!src) { dst[0] = '\0'; return; }
-  strncpy(dst, src, dstSize - 1);
-  dst[dstSize - 1] = '\0';
-}
-
-// SSRF Protection: reject local/private/loopback targets for blocklist & DoH URLs
-inline bool isSafePublicUrl(const char *url, bool requireHttps) {
-  if (!url) return false;
-  const char *p = nullptr;
-  if (strncmp(url, "https://", 8) == 0) p = url + 8;
-  else if (!requireHttps && strncmp(url, "http://", 7) == 0) p = url + 7;
-  else return false;
-
-  char host[96];
-  size_t i = 0;
-  while (p[i] && p[i] != '/' && p[i] != ':' && p[i] != '?' && i < sizeof(host) - 1) {
-    char c = p[i];
-    if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
-    if (c == '@' || c == ' ' || c == '\r' || c == '\n') return false;
-    host[i++] = c;
-  }
-  host[i] = '\0';
-  if (i < 3 || strchr(host, '.') == nullptr) return false;
-  if (strcmp(host, "localhost") == 0 || strncmp(host, "127.", 4) == 0 ||
-      strncmp(host, "10.", 3) == 0 || strncmp(host, "192.168.", 8) == 0 ||
-      strncmp(host, "169.254.", 8) == 0 || strncmp(host, "0.", 2) == 0 ||
-      host[0] == '[') {
-    return false;
-  }
-  if (strncmp(host, "172.", 4) == 0) {
-    int second = atoi(host + 4);
-    if (second >= 16 && second <= 31) return false;
-  }
-  return true;
-}
-
-inline bool normalizeDomain(const char *input, char *out, size_t outSize) {
-  if (!input || !out || outSize < 4) return false;
-  while (*input == ' ' || *input == '\t' || *input == '\r' || *input == '\n') input++;
-
-  size_t len = 0;
-  bool hasDot = false;
-  while (*input && len < outSize - 1) {
-    char c = *input++;
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '#' || c == '/' || c == '^' || c == '$') break;
-    if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
-    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') {
-      if (c == '.') hasDot = true;
-      out[len++] = c;
-    } else {
-      return false;
-    }
-  }
-  while (len > 0 && out[len - 1] == '.') len--;
-  size_t start = 0;
-  while (start < len && out[start] == '.') start++;
-  if (start > 0) {
-    memmove(out, out + start, len - start);
-    len -= start;
-  }
-  out[len] = '\0';
-
-  if (len < 3 || !hasDot) return false;
-  if (strcmp(out, "localhost") == 0 || strcmp(out, "localhost.localdomain") == 0) return false;
-  if (strcmp(out, "0.0.0.0") == 0 || strcmp(out, "127.0.0.1") == 0) return false;
-  bool allDigitsAndDots = true;
-  for (size_t i = 0; i < len; i++) {
-    if (!((out[i] >= '0' && out[i] <= '9') || out[i] == '.')) {
-      allDigitsAndDots = false;
-      break;
-    }
-  }
-  if (allDigitsAndDots) return false;
-  return true;
-}
-
 // ============================================================================
-// Crypto: Self-contained RFC 6234 SHA-256 + Constant-time Auth + Rate Limiter
+// Crypto: salted password hashing (PBKDF2) + constant-time auth + sessions
+// SHA-256 / PBKDF2 live in core_util.h (host-tested against known answers).
 // ============================================================================
 inline void generateRandomHex(char *out, size_t numHexChars) {
   static const char hex[] = "0123456789abcdef";
@@ -326,95 +325,69 @@ inline void generateRandomHex(char *out, size_t numHexChars) {
   out[numHexChars] = '\0';
 }
 
-inline void sha256Compute(const uint8_t *data, size_t len, uint8_t out[32]) {
-  static const uint32_t K[64] = {
-    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-  };
-  auto rotr = [](uint32_t x, uint32_t n) -> uint32_t { return (x >> n) | (x << (32 - n)); };
-  uint32_t h[8] = {
-    0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
-    0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
-  };
-  auto transform = [&](const uint8_t block[64]) {
-    uint32_t w[64];
-    for (int i = 0; i < 16; i++) {
-      w[i] = ((uint32_t)block[i*4] << 24) | ((uint32_t)block[i*4+1] << 16) |
-             ((uint32_t)block[i*4+2] << 8) | (uint32_t)block[i*4+3];
-    }
-    for (int i = 16; i < 64; i++) {
-      uint32_t s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >> 3);
-      uint32_t s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >> 10);
-      w[i] = w[i-16] + s0 + w[i-7] + s1;
-    }
-    uint32_t a=h[0], b=h[1], c=h[2], d=h[3], e=h[4], f=h[5], g=h[6], hh=h[7];
-    for (int i = 0; i < 64; i++) {
-      uint32_t S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      uint32_t ch = (e & f) ^ ((~e) & g);
-      uint32_t temp1 = hh + S1 + ch + K[i] + w[i];
-      uint32_t S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
-      uint32_t temp2 = S0 + maj;
-      hh=g; g=f; f=e; e=d+temp1; d=c; c=b; b=a; a=temp1+temp2;
-    }
-    h[0]+=a; h[1]+=b; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=hh;
-  };
-
-  size_t pos = 0;
-  while (len - pos >= 64) { transform(data + pos); pos += 64; }
-  uint8_t pad[128];
-  memset(pad, 0, sizeof(pad));
-  size_t rem = len - pos;
-  if (rem > 0) memcpy(pad, data + pos, rem);
-  pad[rem] = 0x80;
-  size_t totalPad = (rem < 56) ? 64 : 128;
-  uint64_t bitLen = (uint64_t)len * 8ULL;
-  for (int i = 0; i < 8; i++) pad[totalPad - 1 - i] = (uint8_t)((bitLen >> (i * 8)) & 0xFF);
-  transform(pad);
-  if (totalPad == 128) transform(pad + 64);
-
-  for (int i = 0; i < 8; i++) {
-    out[i*4]   = (uint8_t)(h[i] >> 24);
-    out[i*4+1] = (uint8_t)(h[i] >> 16);
-    out[i*4+2] = (uint8_t)(h[i] >> 8);
-    out[i*4+3] = (uint8_t)(h[i]);
+// The recovery AP leads to the panel, so it is never left open. When the owner
+// has not chosen a WPA2 password, this per-device one is used. It is created on
+// first use (the radio is on by then, which esp_random() needs), kept in NVS,
+// shown in the panel to the logged-in owner and printed on the serial console.
+#define RECOVERY_PASS_LEN 12
+inline const char *getRecoveryApPassword() {
+  static char pass[RECOVERY_PASS_LEN + 1] = "";
+  StateLock lock;
+  if (pass[0] != '\0') return pass;
+  Preferences prefs;
+  bool opened = prefs.begin("daumblock", false);
+  String saved = opened ? prefs.getString("recpass", "") : String();
+  if (saved.length() == RECOVERY_PASS_LEN) {
+    safeStrCopy(pass, saved.c_str(), sizeof(pass));
+  } else {
+    // No 0/o, 1/i/l: it is typed by hand on a phone.
+    static const char alphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (int i = 0; i < RECOVERY_PASS_LEN; i++) pass[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
+    pass[RECOVERY_PASS_LEN] = '\0';
+    if (opened) prefs.putString("recpass", pass);
   }
+  if (opened) prefs.end();
+  return pass;
 }
 
-inline void computeSaltedSha256(const char *salt, const char *password, char *outHex65) {
+inline void computePasswordHash(uint8_t algo, const char *salt, const char *password, char *outHex65) {
   uint8_t hash[32];
-  String combined;
-  combined.reserve(96);
-  combined = salt; combined += ":"; combined += password;
-  sha256Compute((const uint8_t *)combined.c_str(), combined.length(), hash);
-  static const char hex[] = "0123456789abcdef";
-  for (int i = 0; i < 32; i++) {
-    outHex65[i * 2]     = hex[(hash[i] >> 4) & 0x0F];
-    outHex65[i * 2 + 1] = hex[hash[i] & 0x0F];
+  if (algo == PASS_ALGO_PBKDF2_SHA256) {
+    pbkdf2HmacSha256((const uint8_t *)password, strlen(password),
+                     (const uint8_t *)salt, strlen(salt), PBKDF2_ITERATIONS, hash);
+  } else {
+    // Legacy format "salt:password", kept only to verify accounts created by older firmware.
+    Sha256Ctx c;
+    sha256Init(c);
+    sha256Update(c, (const uint8_t *)salt, strlen(salt));
+    sha256Update(c, (const uint8_t *)":", 1);
+    sha256Update(c, (const uint8_t *)password, strlen(password));
+    sha256Final(c, hash);
   }
-  outHex65[64] = '\0';
+  bytesToHex(hash, 32, outHex65);
+}
+
+inline void sha256Hex(const char *text, char *outHex65) {
+  uint8_t hash[32];
+  sha256Compute((const uint8_t *)text, strlen(text), hash);
+  bytesToHex(hash, 32, outHex65);
 }
 
 inline bool verifyPassword(const char *user, const char *pass) {
   if (!gConfig.accountCreated) return false;
-  if (strcmp(user, gConfig.adminUser) != 0) return false;
+  bool userOk = constantTimeEquals(user, gConfig.adminUser);
   char calc[65];
-  computeSaltedSha256(gConfig.passSalt, pass, calc);
+  computePasswordHash(gConfig.passAlgo, gConfig.passSalt, pass, calc);
   uint8_t diff = 0;
   for (int i = 0; i < 64; i++) diff |= (uint8_t)(calc[i] ^ gConfig.passHash[i]);
-  return diff == 0;
+  return userOk && diff == 0;
 }
 
 inline void setAdminCredentials(const char *user, const char *pass) {
-  safeStrCopy(gConfig.adminUser, user, sizeof(gConfig.adminUser));
+  if (user != gConfig.adminUser) safeStrCopy(gConfig.adminUser, user, sizeof(gConfig.adminUser));
   generateRandomHex(gConfig.passSalt, 16);
-  computeSaltedSha256(gConfig.passSalt, pass, gConfig.passHash);
+  gConfig.passAlgo = PASS_ALGO_PBKDF2_SHA256;
+  computePasswordHash(gConfig.passAlgo, gConfig.passSalt, pass, gConfig.passHash);
   gConfig.accountCreated = true;
 }
 
@@ -435,20 +408,27 @@ inline String createSessionToken() {
 inline bool isSessionValid(const String &token) {
   if (token.length() != 32) return false;
   uint32_t now = millis();
+  bool valid = false;
   for (int i = 0; i < MAX_SESSIONS; i++) {
-    if (gSessions[i].active && (int32_t)(now - gSessions[i].expiresMs) < 0) {
-      if (token.equals(gSessions[i].token)) {
-        gSessions[i].expiresMs = now + (SESSION_TTL_SEC * 1000UL);
-        return true;
-      }
+    if (!gSessions[i].active) continue;
+    if ((int32_t)(now - gSessions[i].expiresMs) >= 0) {
+      // Expired: retire it now, so it cannot come back when millis() wraps.
+      gSessions[i].active = false;
+      gSessions[i].token[0] = '\0';
+      continue;
+    }
+    if (constantTimeEquals(token.c_str(), gSessions[i].token)) {
+      gSessions[i].expiresMs = now + (SESSION_TTL_SEC * 1000UL);
+      valid = true;
     }
   }
-  return false;
+  return valid;
 }
 
 inline void invalidateSession(const String &token) {
+  if (token.length() != 32) return;
   for (int i = 0; i < MAX_SESSIONS; i++) {
-    if (gSessions[i].active && token.equals(gSessions[i].token)) {
+    if (gSessions[i].active && constantTimeEquals(token.c_str(), gSessions[i].token)) {
       gSessions[i].active = false;
       gSessions[i].token[0] = '\0';
     }
@@ -464,17 +444,30 @@ inline void invalidateAllSessions() {
 
 // ============================================================================
 // Default Curated Blocklists (100% Official AdGuard Home HostlistsRegistry)
+//
+// The store holds 70,400 domains (32 buckets x 2,200). The defaults are chosen
+// to FIT: about 19,400 unique domains, so nothing is cut and there is room for
+// the lists the owner adds. They are compact lists of ad-network parent
+// domains, which block more per stored entry than long subdomain lists.
+// Measured with the firmware's own parser against 60 well-known ad / tracker
+// hosts (2026-12-31): these three block 51; the previous default (AdGuard DNS
+// Filter, 212k domains, 33% stored) blocked 31; OISD Small (71k, no longer
+// fits) blocked 36. Bigger lists stay one click away in the panel catalog.
 // ============================================================================
 inline void loadDefaultBlocklists() {
-  gConfig.listCount = 2;
+  gConfig.listCount = 3;
 
   safeStrCopy(gConfig.lists[0].name, "URLHaus Malware", sizeof(gConfig.lists[0].name));
   safeStrCopy(gConfig.lists[0].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_11.txt", sizeof(gConfig.lists[0].url));
   gConfig.lists[0].enabled = true;
 
-  safeStrCopy(gConfig.lists[1].name, "AdGuard DNS Filter", sizeof(gConfig.lists[1].name));
-  safeStrCopy(gConfig.lists[1].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt", sizeof(gConfig.lists[1].url));
+  safeStrCopy(gConfig.lists[1].name, "Peter Lowe's Blocklist", sizeof(gConfig.lists[1].name));
+  safeStrCopy(gConfig.lists[1].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_3.txt", sizeof(gConfig.lists[1].url));
   gConfig.lists[1].enabled = true;
+
+  safeStrCopy(gConfig.lists[2].name, "Dan Pollock's List", sizeof(gConfig.lists[2].name));
+  safeStrCopy(gConfig.lists[2].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_4.txt", sizeof(gConfig.lists[2].url));
+  gConfig.lists[2].enabled = true;
 
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     gConfig.lists[i].domainCount = 0;
@@ -524,20 +517,46 @@ inline void resetConfigDefaults() {
   gConfig.bedtimeStartHour = 22;
   gConfig.bedtimeEndHour = 7;
 
+  gConfig.passAlgo = PASS_ALGO_PBKDF2_SHA256;
+  gConfig.otaEnabled = false;
+  gConfig.otaPassHash[0] = '\0';
+  gConfig.tlsVerify = true;
+  gConfig.strictDoh = false;
+
   loadDefaultBlocklists();
 }
 
 // ============================================================================
-// Persistence: Config saved in LittleFS (/config.bin) with v3 -> v4 migration
+// Persistence: Config saved in LittleFS (/config.bin) with v3 / v4-v7 -> v8 migration
 // ============================================================================
 static const uint32_t CONFIG_MAGIC = 0x4D534802;
-static const uint16_t CONFIG_VERSION = 7;
+static const uint16_t CONFIG_VERSION = 8;
 
 struct ConfigFileHeader {
   uint32_t magic;
   uint16_t version;
   uint16_t payloadSize;
 };
+
+// Replaces `finalPath` with `tmpPath`. LittleFS renames over an existing file
+// atomically, so a power cut leaves either the old or the new file, never none.
+// (The old remove-then-rename left a window with no file at all.)
+inline bool atomicReplaceFile(const char *tmpPath, const char *finalPath) {
+  if (LittleFS.rename(tmpPath, finalPath)) return true;
+  LittleFS.remove(finalPath);
+  return LittleFS.rename(tmpPath, finalPath);
+}
+
+// A corrupted or hand-edited config file must never yield unterminated strings.
+inline void terminateConfigStrings() {
+#define DU_TERM(field) gConfig.field[sizeof(gConfig.field) - 1] = '\0'
+  DU_TERM(adminUser); DU_TERM(passSalt); DU_TERM(passHash);
+  DU_TERM(wifiSsid); DU_TERM(wifiPass); DU_TERM(staticIp); DU_TERM(gateway); DU_TERM(subnet); DU_TERM(hostname);
+  DU_TERM(apSsid); DU_TERM(apPass); DU_TERM(dohUrl1); DU_TERM(dohUrl2); DU_TERM(upstream1); DU_TERM(upstream2);
+  DU_TERM(otaPassHash);
+  for (uint8_t i = 0; i < MAX_BLOCKLISTS; i++) { DU_TERM(lists[i].name); DU_TERM(lists[i].url); }
+#undef DU_TERM
+}
 
 inline bool saveConfig() {
   if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
@@ -547,11 +566,13 @@ inline bool saveConfig() {
     return false;
   }
   ConfigFileHeader hdr = { CONFIG_MAGIC, CONFIG_VERSION, (uint16_t)sizeof(AppConfig) };
-  f.write((const uint8_t *)&hdr, sizeof(hdr));
-  f.write((const uint8_t *)&gConfig, sizeof(AppConfig));
+  size_t w1 = f.write((const uint8_t *)&hdr, sizeof(hdr));
+  size_t w2 = f.write((const uint8_t *)&gConfig, sizeof(AppConfig));
   f.close();
-  LittleFS.remove("/config.bin");
-  bool ok = LittleFS.rename("/config.tmp", "/config.bin");
+  // A short write (flash full) must never replace the good file.
+  bool ok = (w1 == sizeof(hdr) && w2 == sizeof(AppConfig));
+  if (ok) ok = atomicReplaceFile("/config.tmp", "/config.bin");
+  else LittleFS.remove("/config.tmp");
   if (gFsMutex) xSemaphoreGive(gFsMutex);
   return ok;
 }
@@ -559,6 +580,18 @@ inline bool saveConfig() {
 inline bool loadConfig() {
   resetConfigDefaults();
   if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+  // A complete /config.tmp with no /config.bin means the previous save was cut
+  // right before the final rename: finish it instead of booting as a new device.
+  if (!LittleFS.exists("/config.bin") && LittleFS.exists("/config.tmp")) {
+    File t = LittleFS.open("/config.tmp", "r");
+    size_t tsz = t ? t.size() : 0;
+    if (t) t.close();
+    // Accept a file written by this firmware (v8) or by 3.2 (v7 layout).
+    if (tsz == sizeof(ConfigFileHeader) + sizeof(AppConfig) ||
+        tsz == sizeof(ConfigFileHeader) + sizeof(AppConfigV7)) {
+      LittleFS.rename("/config.tmp", "/config.bin");
+    }
+  }
   if (!LittleFS.exists("/config.bin")) {
     if (gFsMutex) xSemaphoreGive(gFsMutex);
     return false;
@@ -620,38 +653,39 @@ inline bool loadConfig() {
       gConfig.bedtimeEndHour = old->bedtimeEndHour;
       gConfig.listCount = (old->listCount <= 14) ? old->listCount : 14;
       for (uint8_t i = 0; i < gConfig.listCount; i++) gConfig.lists[i] = old->lists[i];
-      // Add official AdGuard DNS Filter if not already present and space permits
-      bool hasAdguard = false;
-      for (uint8_t i = 0; i < gConfig.listCount; i++) {
-        if (strstr(gConfig.lists[i].url, "HostlistsRegistry/assets/filter_1.txt")) hasAdguard = true;
-      }
-      if (!hasAdguard && gConfig.listCount < MAX_BLOCKLISTS) {
-        safeStrCopy(gConfig.lists[gConfig.listCount].name, "AdGuard DNS Filter (Oficial)", sizeof(gConfig.lists[0].name));
-        safeStrCopy(gConfig.lists[gConfig.listCount].url, "https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt", sizeof(gConfig.lists[0].url));
-        gConfig.lists[gConfig.listCount].enabled = true;
-        gConfig.lists[gConfig.listCount].domainCount = 0;
-        gConfig.lists[gConfig.listCount].lastUpdated = 0;
-        gConfig.listCount++;
-      }
+      // The owner's lists are kept as they are (no list is added behind their back:
+      // the AdGuard DNS Filter this used to append does not fit the store).
+      gConfig.passAlgo = PASS_ALGO_LEGACY_SHA256;
       needsSave = true;
     }
     delete old;
     f.close();
     if (gFsMutex) xSemaphoreGive(gFsMutex);
-  } else if ((hdr.version >= 4 && hdr.version <= CONFIG_VERSION) && hdr.payloadSize == sizeof(AppConfig)) {
+  } else if ((hdr.version >= 4 && hdr.version <= 7) && hdr.payloadSize == sizeof(AppConfigV7)) {
+    // Firmware <= 3.2: the old struct is the exact prefix of AppConfig. The v8
+    // fields keep the defaults set by resetConfigDefaults() above.
+    size_t rd = f.read((uint8_t *)static_cast<AppConfigV7 *>(&gConfig), sizeof(AppConfigV7));
+    f.close();
+    if (gFsMutex) xSemaphoreGive(gFsMutex);
+    if (rd != sizeof(AppConfigV7)) {
+      resetConfigDefaults();
+      return false;
+    }
+    gConfig.passAlgo = PASS_ALGO_LEGACY_SHA256; // rehashed with PBKDF2 at the next successful login
+    if (hdr.version < 7) {
+      // Upgrade v4/v5/v6 -> v7: URLHaus Malware first + AdGuard DNS Filter + incremental auto-sync
+      loadDefaultBlocklists();
+      if (gConfig.autoUpdateMode == 0) gConfig.autoUpdateMode = 1;
+      gConfig.lastSyncEpoch = 0;
+    }
+    needsSave = true;
+  } else if (hdr.version == CONFIG_VERSION && hdr.payloadSize == sizeof(AppConfig)) {
     size_t rd = f.read((uint8_t *)&gConfig, sizeof(AppConfig));
     f.close();
     if (gFsMutex) xSemaphoreGive(gFsMutex);
     if (rd != sizeof(AppConfig)) {
       resetConfigDefaults();
       return false;
-    }
-    if (hdr.version < CONFIG_VERSION) {
-      // Upgrade v4/v5/v6 -> v7: URLHaus Malware first + AdGuard DNS Filter + incremental auto-sync
-      loadDefaultBlocklists();
-      if (gConfig.autoUpdateMode == 0) gConfig.autoUpdateMode = 1;
-      gConfig.lastSyncEpoch = 0;
-      needsSave = true;
     }
   } else {
     f.close();
@@ -669,6 +703,9 @@ inline bool loadConfig() {
     needsSave = true;
   }
   if (gConfig.listCount > MAX_BLOCKLISTS) gConfig.listCount = MAX_BLOCKLISTS;
+  terminateConfigStrings();
+  if (gConfig.passAlgo > PASS_ALGO_PBKDF2_SHA256) gConfig.passAlgo = PASS_ALGO_LEGACY_SHA256;
+  if (strlen(gConfig.otaPassHash) != 64) { gConfig.otaPassHash[0] = '\0'; gConfig.otaEnabled = false; }
   if (gConfig.upstream1[0] == '\0') safeStrCopy(gConfig.upstream1, "1.1.1.1", sizeof(gConfig.upstream1));
   if (gConfig.upstream2[0] == '\0') safeStrCopy(gConfig.upstream2, "9.9.9.9", sizeof(gConfig.upstream2));
   if (gConfig.dohUrl1[0] == '\0') safeStrCopy(gConfig.dohUrl1, "https://dns.adguard-dns.com/dns-query", sizeof(gConfig.dohUrl1));
@@ -685,6 +722,18 @@ inline void factoryResetSystem() {
   if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
   LittleFS.format();
   if (gFsMutex) xSemaphoreGive(gFsMutex);
+  // The Wi-Fi driver keeps its own copy of the network name and password in NVS.
+  // It is erased right before the reboot (see loop()), so the panel still gets its answer.
+  gWifiErasePending = true;
+  {
+    // The /metrics token and the recovery AP password live in NVS, outside LittleFS.
+    Preferences prefs;
+    if (prefs.begin("daumblock", false)) {
+      prefs.remove("mtoken");
+      prefs.remove("recpass");
+      prefs.end();
+    }
+  }
   resetConfigDefaults();
   saveConfig();
   invalidateAllSessions();

@@ -5,6 +5,7 @@
 #include <WebServer.h>
 #include <LittleFS.h>
 #include <algorithm>
+#include <utility>
 #include "config.h"
 #include "stats.h"
 #include "hash_engine.h"
@@ -20,23 +21,183 @@ extern uint32_t gPendingFinishMs;
 extern bool gPendingReboot;
 extern uint32_t gPendingRebootMs;
 extern void enforceSafeOutboundDns();
+extern volatile bool gOtaReconfigPending;
+extern bool isSetupUnlocked();
+extern TaskHandle_t gLoopTaskHandle;
+extern TaskHandle_t gWebTaskHandle;
 
-// Cybersecurity: Login brute-force rate limiter (5 failures -> 60s cooldown)
-static uint8_t gLoginFailures = 0;
-static uint32_t gLoginLockUntilMs = 0;
+#define MIN_ADMIN_PASS_LEN 8
+
+// Cybersecurity: login brute-force limiter, per client address.
+// 5 wrong passwords lock THAT device out for 60 s, so a misbehaving gadget on
+// the LAN can no longer keep the owner out of the panel. A device that keeps
+// changing its address is caught by the global cap (25 failures a minute).
+#define LOGIN_GUARD_SLOTS      6
+#define LOGIN_MAX_FAILURES     5
+#define LOGIN_LOCK_MS          60000UL
+#define LOGIN_GLOBAL_MAX       25
+
+struct LoginGuard {
+  uint32_t ip;
+  uint8_t failures;
+  uint32_t lockUntilMs; // 0 = not locked
+  uint32_t lastMs;
+};
+static LoginGuard gLoginGuards[LOGIN_GUARD_SLOTS];
+static uint16_t gLoginGlobalFailures = 0;
+static uint32_t gLoginGlobalWindowMs = 0;
+static uint32_t gLoginGlobalLockUntilMs = 0;
+
+inline uint32_t currentClientIpRaw() {
+  return (uint32_t)gWebServer.client().remoteIP();
+}
+
+// Remaining ms of a lock; clears it once expired so it cannot return when millis() wraps.
+inline uint32_t lockRemainingMs(uint32_t &lockUntilMs) {
+  if (lockUntilMs == 0) return 0;
+  uint32_t now = millis();
+  if ((int32_t)(lockUntilMs - now) <= 0) {
+    lockUntilMs = 0;
+    return 0;
+  }
+  return lockUntilMs - now;
+}
+
+inline LoginGuard *findLoginGuard(uint32_t ip, bool create) {
+  LoginGuard *freeSlot = nullptr;
+  LoginGuard *oldest = &gLoginGuards[0];
+  for (int i = 0; i < LOGIN_GUARD_SLOTS; i++) {
+    if (gLoginGuards[i].ip == 0) {
+      if (!freeSlot) freeSlot = &gLoginGuards[i];
+      continue;
+    }
+    if (gLoginGuards[i].ip == ip) return &gLoginGuards[i];
+    if ((int32_t)(gLoginGuards[i].lastMs - oldest->lastMs) < 0) oldest = &gLoginGuards[i];
+  }
+  if (!create) return nullptr;
+  LoginGuard *slot = freeSlot ? freeSlot : oldest; // table full: the least recent device gives way
+  slot->ip = ip;
+  slot->failures = 0;
+  slot->lockUntilMs = 0;
+  slot->lastMs = millis();
+  return slot;
+}
+
+// Seconds the calling device must still wait before another password attempt.
+inline uint32_t loginLockRemainingSec() {
+  uint32_t rem = lockRemainingMs(gLoginGlobalLockUntilMs);
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), false);
+  if (g) {
+    uint32_t own = lockRemainingMs(g->lockUntilMs);
+    if (own > rem) rem = own;
+  }
+  return (rem + 999) / 1000;
+}
+
+// Returns true when this failure locked the calling device out.
+inline bool registerLoginFailure() {
+  uint32_t now = millis();
+  if (now - gLoginGlobalWindowMs > 60000UL) {
+    gLoginGlobalWindowMs = now;
+    gLoginGlobalFailures = 0;
+  }
+  if (++gLoginGlobalFailures >= LOGIN_GLOBAL_MAX) {
+    uint32_t until = now + LOGIN_LOCK_MS;
+    gLoginGlobalLockUntilMs = until ? until : 1;
+    gLoginGlobalFailures = 0;
+  }
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), true);
+  g->lastMs = now;
+  if (++g->failures >= LOGIN_MAX_FAILURES) {
+    uint32_t until = now + LOGIN_LOCK_MS;
+    g->lockUntilMs = until ? until : 1;
+    g->failures = 0;
+    return true;
+  }
+  return false;
+}
+
+inline void clearLoginFailures() {
+  LoginGuard *g = findLoginGuard(currentClientIpRaw(), false);
+  if (g) {
+    g->failures = 0;
+    g->lockUntilMs = 0;
+  }
+}
+
+// Called from loop(): retires expired login locks and expired sessions even
+// when nobody visits the panel for weeks.
+inline void maintainAuthTimers() {
+  static uint32_t lastMs = 0;
+  uint32_t now = millis();
+  if (now - lastMs < 60000UL) return;
+  lastMs = now;
+  (void)lockRemainingMs(gLoginGlobalLockUntilMs);
+  for (int i = 0; i < LOGIN_GUARD_SLOTS; i++) {
+    (void)lockRemainingMs(gLoginGuards[i].lockUntilMs);
+    // Forget devices that have been quiet for an hour.
+    if (gLoginGuards[i].ip != 0 && gLoginGuards[i].lockUntilMs == 0 && (now - gLoginGuards[i].lastMs) > 3600000UL) {
+      gLoginGuards[i].ip = 0;
+      gLoginGuards[i].failures = 0;
+    }
+  }
+  for (int i = 0; i < MAX_SESSIONS; i++) {
+    if (gSessions[i].active && (int32_t)(now - gSessions[i].expiresMs) >= 0) {
+      gSessions[i].active = false;
+      gSessions[i].token[0] = '\0';
+    }
+  }
+}
+
+// ----------------------------------------------------------------------------
+// API handlers run under the shared-state lock (see setupWebServerRoutes), but
+// writing the answer to a slow or vanished browser can take seconds. So a
+// handler only *stages* its answer with apiSend(); the route wrapper sends it
+// after the lock is released, and DNS is never held up by a web client.
+// ----------------------------------------------------------------------------
+static bool gApiRespPending = false;
+static int gApiRespCode = 200;
+static const char *gApiRespType = "application/json";
+static String gApiRespBody;
+
+inline void apiSend(int code, const char *type, String &body) {
+  gApiRespCode = code;
+  gApiRespType = type;
+  gApiRespBody = std::move(body); // no second copy of a large JSON
+  gApiRespPending = true;
+}
+inline void apiSend(int code, const char *type, String &&body) {
+  apiSend(code, type, body);
+}
+inline void apiSend(int code, const char *type, const char *body) {
+  gApiRespCode = code;
+  gApiRespType = type;
+  gApiRespBody = body;
+  gApiRespPending = true;
+}
 
 inline void addSecurityHeaders() {
   gWebServer.sendHeader("X-Frame-Options", "DENY");
   gWebServer.sendHeader("X-Content-Type-Options", "nosniff");
   gWebServer.sendHeader("Referrer-Policy", "no-referrer");
+  // API answers carry settings and browsing history: never cache them.
+  if (gWebServer.uri().startsWith("/api/")) gWebServer.sendHeader("Cache-Control", "no-store");
 }
+
+// Second line of defense behind the panel's HTML escaping: even if markup from
+// the network slipped through, the browser may only talk to this device (plus
+// the public AdGuard list catalog) and may not be framed.
+static const char PANEL_CSP[] PROGMEM =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+  "img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://adguardteam.github.io; "
+  "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 // Cybersecurity: CSRF protection via custom header required on all POST API calls
 inline bool requireCsrfHeader() {
   if (!gWebServer.hasHeader("X-Requested-With") ||
       gWebServer.header("X-Requested-With") != "DaUmBlock") {
     addSecurityHeaders();
-    gWebServer.send(403, "application/json", "{\"ok\":false,\"error\":\"Requisicao bloqueada (protecao CSRF)\"}");
+    apiSend(403, "application/json", "{\"ok\":false,\"error\":\"Requisicao bloqueada (protecao CSRF)\"}");
     return false;
   }
   return true;
@@ -62,7 +223,7 @@ inline bool requireAuth(bool checkCsrf = false) {
   if (checkCsrf && !requireCsrfHeader()) return false;
   if (!isAuthenticatedRequest()) {
     addSecurityHeaders();
-    gWebServer.send(401, "application/json", "{\"ok\":false,\"error\":\"Nao autorizado\"}");
+    apiSend(401, "application/json", "{\"ok\":false,\"error\":\"Nao autorizado\"}");
     return false;
   }
   return true;
@@ -73,7 +234,7 @@ inline void sendJsonOk(const String &extraFields = "") {
   String out = "{\"ok\":true";
   if (extraFields.length() > 0) { out += ","; out += extraFields; }
   out += "}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void sendJsonErr(int code, const char *msg) {
@@ -81,7 +242,23 @@ inline void sendJsonErr(int code, const char *msg) {
   String out = "{\"ok\":false,\"error\":\"";
   appendJsonEscaped(out, msg);
   out += "\"}";
-  gWebServer.send(code, "application/json", out);
+  apiSend(code, "application/json", out);
+}
+
+// LittleFS.usedBytes() walks the entire filesystem (several ms). The dashboard
+// polls every few seconds, so keep the figure for a minute; a sync refreshes it.
+inline size_t fsUsedBytesCached() {
+  static size_t cached = 0;
+  static uint32_t atMs = 0;
+  static bool wasSyncing = false;
+  bool syncing = gHashEngine.sync.running;
+  uint32_t now = millis();
+  if (atMs == 0 || (now - atMs) > 60000UL || (wasSyncing && !syncing)) {
+    cached = LittleFS.usedBytes();
+    atMs = now ? now : 1;
+  }
+  wasSyncing = syncing;
+  return cached;
 }
 
 inline String ipToStr(uint32_t raw) {
@@ -94,8 +271,16 @@ inline String ipToStr(uint32_t raw) {
 // ============================================================================
 inline void handleRoot() {
   addSecurityHeaders();
+  gWebServer.sendHeader("Content-Security-Policy", FPSTR(PANEL_CSP));
   gWebServer.sendHeader("Cache-Control", "no-cache");
-  gWebServer.send_P(200, "text/html; charset=utf-8", WEB_UI_HTML);
+  gWebServer.sendHeader("ETag", WEB_UI_ETAG);
+  if (gWebServer.hasHeader("If-None-Match") && gWebServer.header("If-None-Match") == WEB_UI_ETAG) {
+    gWebServer.send(304, "text/html; charset=utf-8", "");
+    return;
+  }
+  // The panel is stored gzip-compressed (about 4x smaller in flash and on the wire).
+  gWebServer.sendHeader("Content-Encoding", "gzip");
+  gWebServer.send_P(200, "text/html; charset=utf-8", (const char *)WEB_UI_GZ, WEB_UI_GZ_LEN);
 }
 
 inline void handleLogoFull() {
@@ -123,21 +308,28 @@ inline void handleApiStatus() {
   out += "\"authenticated\":" + String(isAuthenticatedRequest() ? "true" : "false") + ",";
   out += "\"ip\":\"" + ipStr + "\",";
   out += "\"resetReason\":" + String((int)esp_reset_reason()) + ",";
-  out += "\"uptimeSec\":" + String(millis() / 1000UL) + ",";
+  out += "\"uptimeSec\":" + String((uint32_t)uptimeSeconds()) + ",";
   out += "\"syncRunning\":" + String(gHashEngine.sync.running ? "true" : "false") + ",";
   out += "\"totalHashes\":" + String(gHashEngine.totalHashes) + ",";
+  out += "\"version\":\"" DAUMBLOCK_VERSION "\",";
+  out += "\"setupLocked\":" + String((!gConfig.accountCreated && !isSetupUnlocked()) ? "true" : "false") + ",";
   out += "\"hostname\":\""; appendJsonEscaped(out, gConfig.hostname); out += "\"}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void handleSetupAccount() {
   if (!requireCsrfHeader()) return;
   if (gConfig.accountCreated) { sendJsonErr(403, "Conta ja foi criada"); return; }
+  if (!isSetupUnlocked()) {
+    sendJsonErr(403, "Por seguranca, a conta so pode ser criada ate 10 minutos depois de ligar a placa. "
+                     "Aperte uma vez o botao BOOT da placa (ou religue-a na energia) e tente de novo.");
+    return;
+  }
   String u = gWebServer.arg("user");
   String p = gWebServer.arg("pass");
   u.trim();
   if (u.length() < 3 || u.length() > 30) { sendJsonErr(400, "Usuario deve ter entre 3 e 30 caracteres"); return; }
-  if (p.length() < 4 || p.length() > 64) { sendJsonErr(400, "Senha deve ter entre 4 e 64 caracteres"); return; }
+  if (p.length() < MIN_ADMIN_PASS_LEN || p.length() > 64) { sendJsonErr(400, "Senha deve ter entre 8 e 64 caracteres"); return; }
 
   setAdminCredentials(u.c_str(), p.c_str());
   saveConfig();
@@ -149,9 +341,8 @@ inline void handleSetupAccount() {
 
 inline void handleLogin() {
   if (!requireCsrfHeader()) return;
-  uint32_t now = millis();
-  if (gLoginLockUntilMs > 0 && (int32_t)(gLoginLockUntilMs - now) > 0) {
-    uint32_t rem = (gLoginLockUntilMs - now + 999) / 1000;
+  uint32_t rem = loginLockRemainingSec();
+  if (rem > 0) {
     char msg[80];
     snprintf(msg, sizeof(msg), "Muitas tentativas. Aguarde %lus para tentar novamente.", (unsigned long)rem);
     sendJsonErr(429, msg);
@@ -161,11 +352,8 @@ inline void handleLogin() {
   String u = gWebServer.arg("user");
   String p = gWebServer.arg("pass");
   u.trim();
-  if (!verifyPassword(u.c_str(), p.c_str())) {
-    gLoginFailures++;
-    if (gLoginFailures >= 5) {
-      gLoginLockUntilMs = now + 60000UL;
-      gLoginFailures = 0;
+  if (u.length() > 64 || p.length() > 128 || !verifyPassword(u.c_str(), p.c_str())) {
+    if (registerLoginFailure()) {
       sendJsonErr(429, "5 tentativas incorretas. Login bloqueado por 60 segundos.");
       return;
     }
@@ -173,11 +361,32 @@ inline void handleLogin() {
     return;
   }
 
-  gLoginFailures = 0;
-  gLoginLockUntilMs = 0;
+  clearLoginFailures();
+  if (gConfig.passAlgo != PASS_ALGO_PBKDF2_SHA256) {
+    // Account created by older firmware: re-hash with PBKDF2 now that we hold the password.
+    setAdminCredentials(gConfig.adminUser, p.c_str());
+    saveConfig();
+  }
   String tok = createSessionToken();
   gWebServer.sendHeader("Set-Cookie", "sid=" + tok + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400");
   sendJsonOk();
+}
+
+// Changes that could hand over the device (new admin login, OTA password, turning
+// certificate validation off) need the current password again: a session cookie
+// sniffed from this plain-HTTP panel is not enough.
+inline bool requireCurrentPassword() {
+  if (loginLockRemainingSec() > 0) {
+    sendJsonErr(429, "Muitas tentativas. Aguarde um minuto e tente de novo.");
+    return false;
+  }
+  String cur = gWebServer.arg("cur");
+  if (cur.length() == 0 || cur.length() > 128 || !verifyPassword(gConfig.adminUser, cur.c_str())) {
+    registerLoginFailure();
+    sendJsonErr(403, "Senha atual incorreta");
+    return false;
+  }
+  return true;
 }
 
 inline void handleLogout() {
@@ -189,7 +398,18 @@ inline void handleLogout() {
 
 inline void handleWifiScan() {
   if (!requireAuth()) return;
-  int n = WiFi.scanNetworks(false, false);
+  // The scan runs in the background (a blocking scan froze DNS for 2-4 s). The
+  // panel polls this endpoint until "scanning" turns false.
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_FAILED) {
+    WiFi.scanNetworks(true, false);
+    sendJsonOk("\"scanning\":true,\"networks\":[]");
+    return;
+  }
+  if (n == WIFI_SCAN_RUNNING) {
+    sendJsonOk("\"scanning\":true,\"networks\":[]");
+    return;
+  }
 
   struct NetInfo { String ssid; int32_t rssi; bool open; };
   NetInfo nets[24];
@@ -210,40 +430,73 @@ inline void handleWifiScan() {
   std::sort(nets, nets + count, [](const NetInfo &a, const NetInfo &b) { return a.rssi > b.rssi; });
 
   addSecurityHeaders();
-  String out = "{\"ok\":true,\"networks\":[";
+  String out = "{\"ok\":true,\"scanning\":false,\"networks\":[";
   for (int i = 0; i < count; i++) {
     if (i > 0) out += ",";
     out += "{\"ssid\":\""; appendJsonEscaped(out, nets[i].ssid.c_str());
     out += "\",\"rssi\":" + String(nets[i].rssi) + ",\"open\":" + String(nets[i].open ? "true" : "false") + "}";
   }
   out += "]}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
+}
+
+// Fixed-IP fields of a Wi-Fi form, checked as a set before anything is changed.
+struct StaticIpRequest {
+  bool useStatic;
+  uint32_t ip, gw, mask;
+};
+
+// Returns false after answering 400 when the three addresses cannot work together.
+inline bool readStaticIpRequest(StaticIpRequest &r) {
+  r.useStatic = (gWebServer.arg("useStatic") == "1");
+  r.ip = r.gw = r.mask = 0;
+  if (!r.useStatic) return true;
+  String ipS = gWebServer.arg("ip"), gwS = gWebServer.arg("gw"), snS = gWebServer.arg("sn");
+  ipS.trim(); gwS.trim(); snS.trim();
+  const char *msg = nullptr;
+  switch (validateStaticNetwork(ipS.c_str(), gwS.c_str(), snS.c_str(), r.ip, r.gw, r.mask)) {
+    case STATIC_NET_OK:       return true;
+    case STATIC_NET_FORMAT:   msg = "Informe IP, gateway e mascara no formato 192.168.1.10"; break;
+    case STATIC_NET_MASK:     msg = "Mascara invalida. Use uma mascara continua, como 255.255.255.0"; break;
+    case STATIC_NET_RESERVED: msg = "IP ou gateway reservado (endereco de rede, broadcast ou uso especial)"; break;
+    case STATIC_NET_SAME:     msg = "O IP do DaUmBlock precisa ser diferente do IP do roteador"; break;
+    default:                  msg = "O IP e o gateway precisam estar na mesma sub-rede"; break;
+  }
+  sendJsonErr(400, msg);
+  return false;
+}
+
+inline IPAddress ipFromHostOrder(uint32_t v) {
+  return IPAddress((uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v);
+}
+
+inline void storeStaticIpRequest(const StaticIpRequest &r) {
+  gConfig.useStaticIp = r.useStatic;
+  if (!r.useStatic) return;
+  formatIpv4(r.ip, gConfig.staticIp, sizeof(gConfig.staticIp));
+  formatIpv4(r.gw, gConfig.gateway, sizeof(gConfig.gateway));
+  formatIpv4(r.mask, gConfig.subnet, sizeof(gConfig.subnet));
 }
 
 inline void handleSetupWifi() {
   if (!requireAuth(true)) return;
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
 
   ssid.trim();
   if (ssid.length() == 0 || ssid.length() > 32) { sendJsonErr(400, "SSID invalido"); return; }
+
+  // Validate before dropping the current connection.
+  StaticIpRequest net;
+  if (!readStaticIpRequest(net)) return;
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
   WiFi.disconnect(false);
   delay(100);
 
-  if (useStatic) {
-    IPAddress sip, sgw, ssn, dns1(1, 1, 1, 1);
-    if (!sip.fromString(ipS) || !sgw.fromString(gwS) || !ssn.fromString(snS)) {
-      sendJsonErr(400, "IP Estatico, Gateway ou Mascara invalidos");
-      return;
-    }
-    WiFi.config(sip, sgw, ssn, dns1);
+  if (net.useStatic) {
+    WiFi.config(ipFromHostOrder(net.ip), ipFromHostOrder(net.gw), ipFromHostOrder(net.mask), IPAddress(1, 1, 1, 1));
   } else {
     WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
   }
@@ -265,12 +518,7 @@ inline void handleSetupWifi() {
 
   safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
-  gConfig.useStaticIp = useStatic;
-  if (useStatic) {
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  storeStaticIpRequest(net);
   gConfig.wifiConfigured = true;
   saveConfig();
 
@@ -305,7 +553,10 @@ inline void handleDashboard() {
   out += "\"rssi\":" + String(WiFi.RSSI()) + ",";
   out += "\"upstreamMode\":" + String(gConfig.upstreamMode) + ",";
   out += "\"retentionDays\":" + String(gConfig.retentionDays) + ",";
-  out += "\"dohServed\":" + String(gDnsServer.dohQueriesServed) + ",";
+  out += "\"dohServed\":" + String(gStats.metrics.dohOk) + ",";
+  out += "\"dohFailing\":" + String((gConfig.upstreamMode == 0 && gDnsServer.dohFailing) ? "true" : "false") + ",";
+  out += "\"strictDoh\":" + String(gConfig.strictDoh ? "true" : "false") + ",";
+  out += "\"profile\":\"" DAUMBLOCK_PROFILE_NAME "\",";
   out += "\"youtubeRestrict\":" + String(gConfig.youtubeRestrictMode) + ",";
   out += "\"safeSearch\":" + String(gConfig.safeSearchEnabled ? "true" : "false") + ",";
   out += "\"bedtimeActive\":" + String(gHashEngine.isBedtimeNow() ? "true" : "false") + ",";
@@ -323,6 +574,7 @@ inline void handleDashboard() {
   out += "\"pauseRemainingSec\":" + String(pauseRem) + ",";
 
   out += "\"totalQueries\":" + String(gStats.data.totalQueries) + ",";
+  out += "\"queryIdleSec\":" + String(gStats.queryIdleSeconds()) + ",";
   out += "\"blockedQueries\":" + String(gStats.data.blockedQueries) + ",";
   out += "\"blockedPct\":" + String(gStats.getBlockedPercent(), 2) + ",";
   out += "\"avgLatencyMs\":" + String(gStats.getAvgLatencyMs(), 2) + ",";
@@ -332,11 +584,11 @@ inline void handleDashboard() {
   out += "\"estRawBytes\":" + String(gHashEngine.estRawBytes) + ",";
   out += "\"syncRunning\":" + String(gHashEngine.sync.running ? "true" : "false") + ",";
 
-  out += "\"uptimeSec\":" + String(millis() / 1000UL) + ",";
+  out += "\"uptimeSec\":" + String((uint32_t)uptimeSeconds()) + ",";
   out += "\"chipModel\":\""; appendJsonEscaped(out, ESP.getChipModel()); out += "\",";
-  out += "\"freeHeap\":" + String(ESP.getFreeHeap()) + ",";
-  out += "\"totalHeap\":" + String(ESP.getHeapSize()) + ",";
-  out += "\"fsUsed\":" + String(LittleFS.usedBytes()) + ",";
+  out += "\"freeHeap\":" + String(dataHeapFree()) + ",";
+  out += "\"totalHeap\":" + String(dataHeapTotal()) + ",";
+  out += "\"fsUsed\":" + String(fsUsedBytesCached()) + ",";
   out += "\"fsTotal\":" + String(LittleFS.totalBytes()) + ",";
   out += "\"cacheUsed\":" + String(gDnsServer.getCacheUsedCount()) + ",";
   out += "\"cacheMax\":" + String(DNS_CACHE_SLOTS) + ",";
@@ -403,7 +655,7 @@ inline void handleDashboard() {
   }
   out += "]}";
 
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void handleRenameClient() {
@@ -472,32 +724,33 @@ inline void handleQueryLog() {
   }
 
   String out;
+  const size_t perEntry = 150;
   if (view == "blocked") {
-    out.reserve(4608);
+    out.reserve(64 + (size_t)BLOCKED_LOG_SIZE * perEntry);
     out = "{\"blockedCount\":" + String(blkCnt) + ",\"blockedEntries\":";
     appendLogRingJson(out, gStats.blockedRing, BLOCKED_LOG_SIZE, gStats.blockedHead);
     out += "}";
   } else if (view == "all") {
-    out.reserve(4608);
+    out.reserve(64 + (size_t)QUERY_LOG_SIZE * perEntry);
     out = "{\"blockedCount\":" + String(blkCnt) + ",\"entries\":";
     appendLogRingJson(out, gStats.logRing, QUERY_LOG_SIZE, gStats.logHead);
     out += "}";
   } else {
-    out.reserve(8192);
+    out.reserve(96 + (size_t)(QUERY_LOG_SIZE + BLOCKED_LOG_SIZE) * perEntry);
     out = "{\"blockedCount\":" + String(blkCnt) + ",\"entries\":";
     appendLogRingJson(out, gStats.logRing, QUERY_LOG_SIZE, gStats.logHead);
     out += ",\"blockedEntries\":";
     appendLogRingJson(out, gStats.blockedRing, BLOCKED_LOG_SIZE, gStats.blockedHead);
     out += "}";
   }
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void handleGetLists() {
   if (!requireAuth()) return;
   addSecurityHeaders();
   size_t total = LittleFS.totalBytes();
-  size_t used  = LittleFS.usedBytes();
+  size_t used  = fsUsedBytesCached();
   size_t freeB = (total > used) ? (total - used) : 0;
 
   String out;
@@ -507,6 +760,9 @@ inline void handleGetLists() {
         ",\"fsTotal\":" + String(total) +
         ",\"fsFree\":" + String(freeB) +
         ",\"autoUpdateMode\":" + String(gConfig.autoUpdateMode) +
+        ",\"capacity\":" + String((uint32_t)(HASH_BUCKETS * MAX_HASHES_PER_BUCKET)) +
+        ",\"overCapacity\":" + String(gStats.metrics.domainsOverCapacity) +
+        ",\"syncing\":" + String(gHashEngine.sync.running ? "true" : "false") +
         ",\"lists\":[";
   for (uint8_t i = 0; i < gConfig.listCount; i++) {
     if (i > 0) out += ",";
@@ -517,14 +773,30 @@ inline void handleGetLists() {
            ",\"httpCode\":" + String(gListLastStatus[i]) + "}";
   }
   out += "]}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
+}
+
+// Row positions shift when another tab adds or removes a list, so the panel also
+// sends the URL it was looking at. Returns -1 after answering with the error.
+inline int requestedListIndex() {
+  String raw = gWebServer.arg("idx");
+  int idx = raw.toInt();
+  if (raw.length() == 0 || raw != String(idx) || idx < 0 || idx >= gConfig.listCount) {
+    sendJsonErr(400, "Indice invalido");
+    return -1;
+  }
+  if (gWebServer.hasArg("url") && gWebServer.arg("url") != gConfig.lists[idx].url) {
+    sendJsonErr(409, "As listas mudaram em outra aba. Confira e tente de novo.");
+    return -1;
+  }
+  return idx;
 }
 
 inline void handleListToggle() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
+  int idx = requestedListIndex();
+  if (idx < 0) return;
   bool en = (gWebServer.arg("enabled") == "1");
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
   gConfig.lists[idx].enabled = en;
   if (!en) {
     gConfig.lists[idx].domainCount = 0;
@@ -542,7 +814,8 @@ inline void handleListAdd() {
   String name = gWebServer.arg("name");
   String url  = gWebServer.arg("url");
   name.trim(); url.trim();
-  if (name.length() == 0 || !isSafePublicUrl(url.c_str(), false)) {
+  if (name.length() == 0 || name.length() > 39) { sendJsonErr(400, "Nome da lista deve ter entre 1 e 39 caracteres"); return; }
+  if (url.length() > 190 || !isSafePublicUrl(url.c_str(), true)) {
     sendJsonErr(400, "URL invalida ou bloqueada por seguranca (use URL publica https://)");
     return;
   }
@@ -570,8 +843,8 @@ inline void handleListAdd() {
 
 inline void handleListDelete() {
   if (!requireAuth(true)) return;
-  int idx = gWebServer.arg("idx").toInt();
-  if (idx < 0 || idx >= gConfig.listCount) { sendJsonErr(400, "Indice invalido"); return; }
+  int idx = requestedListIndex();
+  if (idx < 0) return;
   for (int i = idx; i < gConfig.listCount - 1; i++) {
     gConfig.lists[i] = gConfig.lists[i + 1];
     gListLastStatus[i] = gListLastStatus[i + 1];
@@ -618,7 +891,7 @@ inline void handleSyncStatus() {
   out += "\"uniqueHashes\":" + String(s.uniqueHashes) + ",";
   out += "\"compactBucket\":" + String(s.compactBucket) + ",";
   out += "\"message\":\""; appendJsonEscaped(out, s.message); out += "\"}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void handleGetRules() {
@@ -635,7 +908,7 @@ inline void handleGetRules() {
                ",\"bedtimeActive\":" + String(gHashEngine.isBedtimeNow() ? "true" : "false") +
                ",\"deny\":" + gHashEngine.readCustomDomainListJson(false) +
                ",\"allow\":" + gHashEngine.readCustomDomainListJson(true) + "}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
 }
 
 inline void handleSaveParental() {
@@ -712,7 +985,7 @@ inline void handleRuleRemove() {
 inline void handleGetLocalDns() {
   if (!requireAuth()) return;
   addSecurityHeaders();
-  gWebServer.send(200, "application/json", gLocalDns.toJson());
+  apiSend(200, "application/json", gLocalDns.toJson());
 }
 
 inline void handleLocalDnsAdd() {
@@ -781,17 +1054,53 @@ inline void handleGetSettings() {
   out += "\"cacheEnabled\":" + String(gConfig.cacheEnabled ? "true" : "false") + ",";
   out += "\"blockIPv6Ads\":" + String(gConfig.blockIPv6Ads ? "true" : "false") + ",";
   out += "\"retentionDays\":" + String(gConfig.retentionDays) + ",";
+  out += "\"tzOffset\":" + String((int)gConfig.tzOffsetHours) + ",";
   out += "\"apSsid\":\""; appendJsonEscaped(out, gConfig.apSsid); out += "\",";
   out += "\"apHidden\":" + String(gConfig.apHidden ? "true" : "false") + ",";
   out += "\"recoveryApEnabled\":" + String(gConfig.recoveryApEnabled ? "true" : "false") + ",";
+  // With no WPA2 password chosen, the recovery AP uses the one generated for this device.
+  bool apPassSet = strlen(gConfig.apPass) >= 8;
+  out += "\"apPassSet\":" + String(apPassSet ? "true" : "false") + ",";
+  out += "\"recoveryPass\":\""; if (!apPassSet) out += getRecoveryApPassword(); out += "\",";
   out += "\"wifiSsid\":\""; appendJsonEscaped(out, gConfig.wifiSsid); out += "\",";
   out += "\"hostname\":\""; appendJsonEscaped(out, gConfig.hostname); out += "\",";
   out += "\"useStaticIp\":" + String(gConfig.useStaticIp ? "true" : "false") + ",";
   out += "\"staticIp\":\""; appendJsonEscaped(out, gConfig.staticIp); out += "\",";
   out += "\"gateway\":\""; appendJsonEscaped(out, gConfig.gateway); out += "\",";
   out += "\"subnet\":\""; appendJsonEscaped(out, gConfig.subnet); out += "\",";
+  out += "\"otaEnabled\":" + String(gConfig.otaEnabled ? "true" : "false") + ",";
+  out += "\"otaPassSet\":" + String(strlen(gConfig.otaPassHash) == 64 ? "true" : "false") + ",";
+  out += "\"tlsVerify\":" + String(gConfig.tlsVerify ? "true" : "false") + ",";
+  out += "\"tlsVerifySupported\":" + String(tlsVerifySupported() ? "true" : "false") + ",";
+  out += "\"strictDoh\":" + String(gConfig.strictDoh ? "true" : "false") + ",";
   out += "\"adminUser\":\""; appendJsonEscaped(out, gConfig.adminUser); out += "\"}";
-  gWebServer.send(200, "application/json", out);
+  apiSend(200, "application/json", out);
+}
+
+// OTA password, certificate validation and strict DoH.
+inline void handleSaveSecuritySettings() {
+  if (!requireAuth(true)) return;
+  if (!requireCurrentPassword()) return;
+  bool wantOta = (gWebServer.arg("ota") == "1");
+  String otaPass = gWebServer.arg("otaPass");
+
+  if (otaPass.length() > 0 && (otaPass.length() < 8 || otaPass.length() > 64)) {
+    sendJsonErr(400, "Senha de atualizacao deve ter entre 8 e 64 caracteres");
+    return;
+  }
+  if (wantOta && otaPass.length() == 0 && strlen(gConfig.otaPassHash) != 64) {
+    sendJsonErr(400, "Defina uma senha para ligar a atualizacao via Wi-Fi");
+    return;
+  }
+  if (otaPass.length() > 0) sha256Hex(otaPass.c_str(), gConfig.otaPassHash);
+  gConfig.otaEnabled = wantOta;
+  if (gWebServer.hasArg("tlsVerify")) gConfig.tlsVerify = (gWebServer.arg("tlsVerify") == "1");
+  if (gWebServer.hasArg("strictDoh")) gConfig.strictDoh = (gWebServer.arg("strictDoh") == "1");
+
+  saveConfig();
+  gOtaReconfigPending = true;               // applied by loop(), which owns ArduinoOTA
+  gDnsServer.notifyUpstreamConfigChanged(); // reconnect DoH with the new trust setting
+  sendJsonOk();
 }
 
 inline void handleSaveDnsSettings() {
@@ -838,6 +1147,11 @@ inline void handleSaveRetention() {
   if (d < 1) d = 1;
   if (d > MAX_HISTORY_DAYS) d = MAX_HISTORY_DAYS;
   gConfig.retentionDays = (uint16_t)d;
+  if (gWebServer.hasArg("tz")) {
+    // Bedtime and the hourly / daily charts follow this offset from UTC.
+    int tz = gWebServer.arg("tz").toInt();
+    if (tz >= -12 && tz <= 14) gConfig.tzOffsetHours = (int8_t)tz;
+  }
   gStats.applyRetentionPruning();
   saveConfig();
   gStats.saveToFlash();
@@ -874,12 +1188,8 @@ inline void handleSaveNetworkSettings() {
   String ssid = gWebServer.arg("ssid");
   String pass = gWebServer.arg("pass");
   String host = gWebServer.arg("host");
-  bool useStatic = (gWebServer.arg("useStatic") == "1");
-  String ipS = gWebServer.arg("ip");
-  String gwS = gWebServer.arg("gw");
-  String snS = gWebServer.arg("sn");
 
-  ssid.trim(); host.trim(); ipS.trim(); gwS.trim(); snS.trim();
+  ssid.trim(); host.trim();
 
   if (host.length() > 0) {
     if (host.length() > 30) {
@@ -895,21 +1205,13 @@ inline void handleSaveNetworkSettings() {
     }
   }
 
-  if (useStatic) {
-    IPAddress tmpIp, tmpGw, tmpSn;
-    if (!tmpIp.fromString(ipS) || !tmpGw.fromString(gwS) || !tmpSn.fromString(snS)) {
-      sendJsonErr(400, "IP estatico, Gateway ou Mascara invalidos");
-      return;
-    }
-    safeStrCopy(gConfig.staticIp, ipS.c_str(), sizeof(gConfig.staticIp));
-    safeStrCopy(gConfig.gateway, gwS.c_str(), sizeof(gConfig.gateway));
-    safeStrCopy(gConfig.subnet, snS.c_str(), sizeof(gConfig.subnet));
-  }
+  StaticIpRequest net;
+  if (!readStaticIpRequest(net)) return;
 
   if (ssid.length() > 0) safeStrCopy(gConfig.wifiSsid, ssid.c_str(), sizeof(gConfig.wifiSsid));
   if (pass.length() > 0) safeStrCopy(gConfig.wifiPass, pass.c_str(), sizeof(gConfig.wifiPass));
   if (host.length() > 0) safeStrCopy(gConfig.hostname, host.c_str(), sizeof(gConfig.hostname));
-  gConfig.useStaticIp = useStatic;
+  storeStaticIpRequest(net);
   gConfig.wifiConfigured = true;
   saveConfig();
   gStats.saveToFlash();
@@ -923,7 +1225,9 @@ inline void handleSaveAccountSettings() {
   String u = gWebServer.arg("user");
   String p = gWebServer.arg("pass");
   u.trim();
-  if (u.length() < 3 || p.length() < 4) { sendJsonErr(400, "Usuario >= 3 e senha >= 4 caracteres"); return; }
+  if (u.length() < 3 || u.length() > 30) { sendJsonErr(400, "Usuario deve ter entre 3 e 30 caracteres"); return; }
+  if (p.length() < MIN_ADMIN_PASS_LEN || p.length() > 64) { sendJsonErr(400, "Senha deve ter entre 8 e 64 caracteres"); return; }
+  if (!requireCurrentPassword()) return;
   setAdminCredentials(u.c_str(), p.c_str());
   saveConfig();
   invalidateAllSessions();
@@ -948,11 +1252,202 @@ inline void handleReboot() {
 
 inline void handleFactoryReset() {
   if (!requireAuth(true)) return;
+  if (!requireCurrentPassword()) return; // wiping the device opens the setup AP to anyone nearby
   factoryResetSystem();
   gPendingReboot = true;
   gPendingRebootMs = millis() + 1200UL;
   sendJsonOk();
 }
+
+// ============================================================================
+// Diagnostics: runtime metrics (JSON for the panel, Prometheus text on FULL)
+// ============================================================================
+inline void appendU32Array(String &out, const uint32_t *arr, int n) {
+  out += "[";
+  for (int i = 0; i < n; i++) { if (i > 0) out += ","; out += String(arr[i]); }
+  out += "]";
+}
+
+inline void handleMetrics() {
+  if (!requireAuth()) return;
+  addSecurityHeaders();
+  const RuntimeMetrics &m = gStats.metrics;
+  static const char *const pathNames[LP_COUNT] = { "local", "cache", "doh", "udp" };
+
+  String out;
+  out.reserve(2600);
+  out = "{\"version\":\"" DAUMBLOCK_VERSION "\",\"profile\":\"" DAUMBLOCK_PROFILE_NAME "\",";
+  out += "\"uptimeSec\":" + String((uint32_t)uptimeSeconds()) + ",";
+  out += "\"boots\":" + String(m.bootCount) + ",\"crashes\":" + String(m.crashCount) + ",";
+  out += "\"resetReason\":" + String((int)esp_reset_reason()) + ",";
+
+  out += "\"heap\":{\"free\":" + String(dataHeapFree()) + ",\"min\":" + String(dataHeapMinFree()) +
+         ",\"largest\":" + String(dataHeapLargest()) + ",\"total\":" + String(dataHeapTotal()) + "},";
+  out += "\"stack\":{\"loop\":" + String(gLoopTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gLoopTaskHandle) : 0U) +
+         ",\"web\":" + String(gWebTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gWebTaskHandle) : 0U) +
+         ",\"doh\":" + String(gDnsServer.dohStackFree()) +
+         ",\"dns\":" + String(gDnsServer.dnsTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(gDnsServer.dnsTaskHandle) : 0U) + "},";
+  out += "\"wifi\":{\"rssi\":" + String(WiFi.RSSI()) + ",\"reconnects\":" + String(m.wifiReconnects) + "},";
+  out += "\"loopMaxGapMs\":" + String(m.loopMaxGapMs) + ",";
+  out += "\"dnsTask\":" + String(DAUMBLOCK_DNS_TASK ? "true" : "false") + ",";
+  out += "\"webTask\":" + String(gWebTaskHandle ? "true" : "false") + ",";
+
+  out += "\"upstream\":{\"mode\":" + String(gConfig.upstreamMode) +
+         ",\"dohOk\":" + String(m.dohOk) + ",\"dohFail\":" + String(m.dohFail) +
+         ",\"dohOversize\":" + String(m.dohOversize) + ",\"dohQueueFull\":" + String(m.dohQueueFull) +
+         ",\"dohBreakerTrips\":" + String(m.dohBreakerTrips) +
+         ",\"dohHandshakes\":" + String(m.dohHandshakes) + ",\"dohLastHandshakeMs\":" + String(m.dohLastHandshakeMs) +
+         ",\"dohMaxHandshakeMs\":" + String(m.dohMaxHandshakeMs) +
+         ",\"dohConnected\":" + String(gDnsServer.dohConnected ? "true" : "false") +
+         ",\"tlsVerified\":" + String((gConfig.tlsVerify && tlsVerifySupported()) ? "true" : "false") +
+         ",\"plaintextFallback\":" + String(m.plaintextFallback) + ",\"strictDropped\":" + String(m.strictDropped) +
+         ",\"udpSent\":" + String(m.udpSent) + ",\"udpRetry\":" + String(m.udpRetry) +
+         ",\"udpTimeout\":" + String(m.udpTimeout) + ",\"udpEvicted\":" + String(m.udpEvicted) +
+         ",\"rejected\":" + String(m.upstreamRejected) +
+         ",\"pending\":" + String(gDnsServer.getPendingActiveCount()) + ",\"pendingMax\":" + String(DNS_PENDING_SLOTS) + "},";
+
+  out += "\"cache\":{\"hit\":" + String(m.cacheHit) + ",\"miss\":" + String(m.cacheMiss) +
+         ",\"store\":" + String(m.cacheStore) + ",\"evict\":" + String(m.cacheEvict) +
+         ",\"used\":" + String(gDnsServer.getCacheUsedCount()) + ",\"max\":" + String(DNS_CACHE_SLOTS) + "},";
+
+  out += "\"filter\":{\"hashes\":" + String(gHashEngine.totalHashes) +
+         ",\"capacity\":" + String((uint32_t)(HASH_BUCKETS * MAX_HASHES_PER_BUCKET)) +
+         ",\"bloomBytes\":" + String((uint32_t)BLOOM_BYTES) +
+         ",\"bloomTests\":" + String(m.bloomTests) + ",\"bloomPass\":" + String(m.bloomPass) +
+         ",\"flashLookups\":" + String(m.flashLookups) + ",\"flashHits\":" + String(m.flashHits) +
+         ",\"flashReads\":" + String(m.flashReads) + ",\"flashBusy\":" + String(m.flashBusy) +
+         ",\"negCacheHits\":" + String(m.negCacheHits) + ",\"bloomK\":" + String((int)BLOOM_K) +
+         ",\"overCapacity\":" + String(m.domainsOverCapacity) +
+         ",\"ready\":" + String(gHashEngine.hashStoreReady ? "true" : "false") + "},";
+
+  out += "\"sync\":{\"runs\":" + String(m.syncRuns) + ",\"failures\":" + String(m.syncFailures) +
+         ",\"lastDurationSec\":" + String(m.lastSyncDurationSec) + ",\"lastEpoch\":" + String(gConfig.lastSyncEpoch) + "},";
+
+  out += "\"ingress\":{\"nonLan\":" + String(m.dropNonLan) + ",\"malformed\":" + String(m.dropMalformed) +
+         ",\"truncated\":" + String(m.truncatedReplies) +
+         ",\"sendFail\":" + String(gDnsServer.clientUdp.sendFailures) + "},";
+
+  out += "\"qtypes\":"; appendU32Array(out, m.qtypeCount, QT_COUNT);
+  out += ",\"statuses\":"; appendU32Array(out, m.statusCount, QS_STATUS_COUNT);
+
+  out += ",\"local\":{\"count\":" + String(m.localCount) +
+         ",\"avgUs\":" + String(m.localCount ? (uint32_t)(m.localTotalUs / m.localCount) : 0U) +
+         ",\"maxUs\":" + String(m.localMaxUs) + "},";
+
+  out += "\"latBoundsMs\":[1,5,20,50,100,250,500,1000],\"latency\":{";
+  for (int p = 0; p < LP_COUNT; p++) {
+    if (p > 0) out += ",";
+    out += "\""; out += pathNames[p]; out += "\":{\"hist\":";
+    appendU32Array(out, m.latHist[p], LAT_BUCKETS);
+    out += ",\"p50\":" + String(latencyPercentileMs(m.latHist[p], 50, DNS_TIMEOUT_MS)) +
+           ",\"p95\":" + String(latencyPercentileMs(m.latHist[p], 95, DNS_TIMEOUT_MS)) +
+           ",\"p99\":" + String(latencyPercentileMs(m.latHist[p], 99, DNS_TIMEOUT_MS)) +
+           ",\"max\":" + String(m.latMaxMs[p]) + "}";
+  }
+  out += "}}";
+  apiSend(200, "application/json", out);
+}
+
+inline void handleResetMetrics() {
+  if (!requireAuth(true)) return;
+  gStats.resetMetrics();
+  sendJsonOk();
+}
+
+#if DAUMBLOCK_PROMETHEUS
+// Prometheus scrapers cannot log in with a cookie, so /metrics also accepts
+// "Authorization: Bearer <token>". The token is random, kept in NVS and shown
+// once in the panel when the owner generates it.
+inline String loadMetricsToken() {
+  Preferences prefs;
+  String tok;
+  if (prefs.begin("daumblock", true)) {
+    tok = prefs.getString("mtoken", "");
+    prefs.end();
+  }
+  return tok;
+}
+
+inline void handleMetricsTokenCreate() {
+  if (!requireAuth(true)) return;
+  char tok[41];
+  generateRandomHex(tok, 40);
+  Preferences prefs;
+  if (!prefs.begin("daumblock", false)) { sendJsonErr(500, "Falha ao gravar o token"); return; }
+  prefs.putString("mtoken", tok);
+  prefs.end();
+  sendJsonOk(String("\"token\":\"") + tok + "\"");
+}
+
+inline void promLine(String &out, const char *name, const char *type, uint32_t value) {
+  out += "# TYPE daumblock_"; out += name; out += ' '; out += type; out += '\n';
+  out += "daumblock_"; out += name; out += ' '; out += String(value); out += '\n';
+}
+
+inline void handlePrometheus() {
+  bool allowed = isAuthenticatedRequest();
+  if (!allowed && gWebServer.hasHeader("Authorization")) {
+    String hdr = gWebServer.header("Authorization");
+    String tok = loadMetricsToken();
+    if (tok.length() == 40 && hdr.startsWith("Bearer ")) {
+      String given = hdr.substring(7);
+      given.trim();
+      allowed = constantTimeEquals(given.c_str(), tok.c_str());
+    }
+  }
+  if (!allowed) {
+    addSecurityHeaders();
+    apiSend(401, "text/plain", "unauthorized\n");
+    return;
+  }
+
+  const RuntimeMetrics &m = gStats.metrics;
+  static const char *const pathNames[LP_COUNT] = { "local", "cache", "doh", "udp" };
+  String out;
+  out.reserve(3600);
+  promLine(out, "uptime_seconds", "gauge", (uint32_t)uptimeSeconds());
+  promLine(out, "queries_total", "counter", gStats.data.totalQueries);
+  promLine(out, "blocked_total", "counter", gStats.data.blockedQueries);
+  promLine(out, "cache_hits_total", "counter", m.cacheHit);
+  promLine(out, "cache_misses_total", "counter", m.cacheMiss);
+  promLine(out, "cache_entries", "gauge", gDnsServer.getCacheUsedCount());
+  promLine(out, "doh_ok_total", "counter", m.dohOk);
+  promLine(out, "doh_fail_total", "counter", m.dohFail);
+  promLine(out, "doh_handshakes_total", "counter", m.dohHandshakes);
+  promLine(out, "plaintext_fallback_total", "counter", m.plaintextFallback);
+  promLine(out, "udp_sent_total", "counter", m.udpSent);
+  promLine(out, "udp_timeout_total", "counter", m.udpTimeout);
+  promLine(out, "upstream_rejected_total", "counter", m.upstreamRejected);
+  promLine(out, "flash_lookups_total", "counter", m.flashLookups);
+  promLine(out, "flash_reads_total", "counter", m.flashReads);
+  promLine(out, "bloom_tests_total", "counter", m.bloomTests);
+  promLine(out, "bloom_pass_total", "counter", m.bloomPass);
+  promLine(out, "blocklist_hashes", "gauge", gHashEngine.totalHashes);
+  promLine(out, "heap_free_bytes", "gauge", dataHeapFree());
+  promLine(out, "heap_min_free_bytes", "gauge", dataHeapMinFree());
+  promLine(out, "heap_largest_block_bytes", "gauge", dataHeapLargest());
+  promLine(out, "wifi_reconnects_total", "counter", m.wifiReconnects);
+  promLine(out, "loop_max_gap_ms", "gauge", m.loopMaxGapMs);
+  promLine(out, "boots_total", "counter", m.bootCount);
+  promLine(out, "crashes_total", "counter", m.crashCount);
+  out += "# TYPE daumblock_wifi_rssi_dbm gauge\ndaumblock_wifi_rssi_dbm " + String(WiFi.RSSI()) + "\n";
+
+  out += "# TYPE daumblock_latency_ms histogram\n";
+  for (int p = 0; p < LP_COUNT; p++) {
+    uint32_t acc = 0;
+    for (int b = 0; b < LAT_BUCKETS; b++) {
+      acc += m.latHist[p][b];
+      out += "daumblock_latency_ms_bucket{path=\""; out += pathNames[p]; out += "\",le=\"";
+      if (b < LAT_BUCKETS - 1) out += String(LAT_BUCKET_BOUNDS_MS[b]); else out += "+Inf";
+      out += "\"} " + String(acc) + "\n";
+    }
+    out += "daumblock_latency_ms_count{path=\""; out += pathNames[p]; out += "\"} " + String(acc) + "\n";
+  }
+  addSecurityHeaders();
+  gWebServer.sendHeader("Cache-Control", "no-store");
+  apiSend(200, "text/plain; version=0.0.4; charset=utf-8", out);
+}
+#endif
 
 inline void handleNotFound() {
   if (gApSetupMode) {
@@ -965,8 +1460,26 @@ inline void handleNotFound() {
 }
 
 inline void setupWebServerRoutes() {
-  static const char *headerKeys[] = { "Cookie", "X-Requested-With" };
-  gWebServer.collectHeaders(headerKeys, 2);
+  static const char *headerKeys[] = { "Cookie", "X-Requested-With", "If-None-Match", "Authorization" };
+  gWebServer.collectHeaders(headerKeys, 4);
+
+  // API handlers read and change state shared with the DNS service, so each one
+  // runs under the state lock and stages its answer; the answer goes out after
+  // the lock is released. Static assets (panel, logos) touch nothing shared.
+  auto api = [](void (*handler)()) {
+    return [handler]() {
+      {
+        StateLock lock;
+        gApiRespPending = false;
+        handler();
+      }
+      if (gApiRespPending) {
+        gApiRespPending = false;
+        gWebServer.send(gApiRespCode, gApiRespType, gApiRespBody);
+        gApiRespBody = String();
+      }
+    };
+  };
 
   gWebServer.on("/", HTTP_GET, handleRoot);
   gWebServer.on("/logo-full.svg", HTTP_ANY, handleLogoFull);
@@ -979,50 +1492,58 @@ inline void setupWebServerRoutes() {
   gWebServer.on("/ncsi.txt", HTTP_GET, handleNotFound);
   gWebServer.on("/connecttest.txt", HTTP_GET, handleNotFound);
 
-  gWebServer.on("/api/status", HTTP_GET, handleApiStatus);
-  gWebServer.on("/api/setup/account", HTTP_POST, handleSetupAccount);
-  gWebServer.on("/api/setup/wifi", HTTP_POST, handleSetupWifi);
-  gWebServer.on("/api/setup/finish", HTTP_POST, handleSetupFinish);
-  gWebServer.on("/api/login", HTTP_POST, handleLogin);
-  gWebServer.on("/api/logout", HTTP_POST, handleLogout);
+  gWebServer.on("/api/status", HTTP_GET, api(handleApiStatus));
+  gWebServer.on("/api/setup/account", HTTP_POST, api(handleSetupAccount));
+  gWebServer.on("/api/setup/wifi", HTTP_POST, api(handleSetupWifi));
+  gWebServer.on("/api/setup/finish", HTTP_POST, api(handleSetupFinish));
+  gWebServer.on("/api/login", HTTP_POST, api(handleLogin));
+  gWebServer.on("/api/logout", HTTP_POST, api(handleLogout));
 
-  gWebServer.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
-  gWebServer.on("/api/dashboard", HTTP_GET, handleDashboard);
-  gWebServer.on("/api/clients/rename", HTTP_POST, handleRenameClient);
-  gWebServer.on("/api/protection", HTTP_POST, handleProtection);
-  gWebServer.on("/api/querylog", HTTP_GET, handleQueryLog);
+  gWebServer.on("/api/wifi/scan", HTTP_GET, api(handleWifiScan));
+  gWebServer.on("/api/dashboard", HTTP_GET, api(handleDashboard));
+  gWebServer.on("/api/clients/rename", HTTP_POST, api(handleRenameClient));
+  gWebServer.on("/api/protection", HTTP_POST, api(handleProtection));
+  gWebServer.on("/api/querylog", HTTP_GET, api(handleQueryLog));
 
-  gWebServer.on("/api/lists", HTTP_GET, handleGetLists);
-  gWebServer.on("/api/lists/toggle", HTTP_POST, handleListToggle);
-  gWebServer.on("/api/lists/add", HTTP_POST, handleListAdd);
-  gWebServer.on("/api/lists/delete", HTTP_POST, handleListDelete);
-  gWebServer.on("/api/lists/schedule", HTTP_POST, handleListSchedule);
-  gWebServer.on("/api/sync/start", HTTP_POST, handleSyncStart);
-  gWebServer.on("/api/sync/status", HTTP_GET, handleSyncStatus);
+  gWebServer.on("/api/lists", HTTP_GET, api(handleGetLists));
+  gWebServer.on("/api/lists/toggle", HTTP_POST, api(handleListToggle));
+  gWebServer.on("/api/lists/add", HTTP_POST, api(handleListAdd));
+  gWebServer.on("/api/lists/delete", HTTP_POST, api(handleListDelete));
+  gWebServer.on("/api/lists/schedule", HTTP_POST, api(handleListSchedule));
+  gWebServer.on("/api/sync/start", HTTP_POST, api(handleSyncStart));
+  gWebServer.on("/api/sync/status", HTTP_GET, api(handleSyncStatus));
 
-  gWebServer.on("/api/rules", HTTP_GET, handleGetRules);
-  gWebServer.on("/api/parental", HTTP_POST, handleSaveParental);
-  gWebServer.on("/api/filters/toggle", HTTP_POST, handleFilterToggle);
-  gWebServer.on("/api/rules/add", HTTP_POST, handleRuleAdd);
-  gWebServer.on("/api/rules/remove", HTTP_POST, handleRuleRemove);
+  gWebServer.on("/api/rules", HTTP_GET, api(handleGetRules));
+  gWebServer.on("/api/parental", HTTP_POST, api(handleSaveParental));
+  gWebServer.on("/api/filters/toggle", HTTP_POST, api(handleFilterToggle));
+  gWebServer.on("/api/rules/add", HTTP_POST, api(handleRuleAdd));
+  gWebServer.on("/api/rules/remove", HTTP_POST, api(handleRuleRemove));
 
-  gWebServer.on("/api/local-dns", HTTP_GET, handleGetLocalDns);
-  gWebServer.on("/api/local-dns/add", HTTP_POST, handleLocalDnsAdd);
-  gWebServer.on("/api/local-dns/update", HTTP_POST, handleLocalDnsUpdate);
-  gWebServer.on("/api/local-dns/toggle", HTTP_POST, handleLocalDnsToggle);
-  gWebServer.on("/api/local-dns/delete", HTTP_POST, handleLocalDnsDelete);
+  gWebServer.on("/api/local-dns", HTTP_GET, api(handleGetLocalDns));
+  gWebServer.on("/api/local-dns/add", HTTP_POST, api(handleLocalDnsAdd));
+  gWebServer.on("/api/local-dns/update", HTTP_POST, api(handleLocalDnsUpdate));
+  gWebServer.on("/api/local-dns/toggle", HTTP_POST, api(handleLocalDnsToggle));
+  gWebServer.on("/api/local-dns/delete", HTTP_POST, api(handleLocalDnsDelete));
 
-  gWebServer.on("/api/settings", HTTP_GET, handleGetSettings);
-  gWebServer.on("/api/settings/dns", HTTP_POST, handleSaveDnsSettings);
-  gWebServer.on("/api/settings/retention", HTTP_POST, handleSaveRetention);
-  gWebServer.on("/api/settings/ap", HTTP_POST, handleSaveApSecurity);
-  gWebServer.on("/api/cache/clear", HTTP_POST, handleClearCache);
-  gWebServer.on("/api/settings/network", HTTP_POST, handleSaveNetworkSettings);
-  gWebServer.on("/api/settings/account", HTTP_POST, handleSaveAccountSettings);
+  gWebServer.on("/api/settings", HTTP_GET, api(handleGetSettings));
+  gWebServer.on("/api/settings/dns", HTTP_POST, api(handleSaveDnsSettings));
+  gWebServer.on("/api/settings/retention", HTTP_POST, api(handleSaveRetention));
+  gWebServer.on("/api/settings/ap", HTTP_POST, api(handleSaveApSecurity));
+  gWebServer.on("/api/cache/clear", HTTP_POST, api(handleClearCache));
+  gWebServer.on("/api/settings/network", HTTP_POST, api(handleSaveNetworkSettings));
+  gWebServer.on("/api/settings/account", HTTP_POST, api(handleSaveAccountSettings));
+  gWebServer.on("/api/settings/security", HTTP_POST, api(handleSaveSecuritySettings));
 
-  gWebServer.on("/api/system/reset-stats", HTTP_POST, handleResetStats);
-  gWebServer.on("/api/system/reboot", HTTP_POST, handleReboot);
-  gWebServer.on("/api/system/factory-reset", HTTP_POST, handleFactoryReset);
+  gWebServer.on("/api/metrics", HTTP_GET, api(handleMetrics));
+  gWebServer.on("/api/metrics/reset", HTTP_POST, api(handleResetMetrics));
+#if DAUMBLOCK_PROMETHEUS
+  gWebServer.on("/api/metrics/token", HTTP_POST, api(handleMetricsTokenCreate));
+  gWebServer.on("/metrics", HTTP_GET, api(handlePrometheus));
+#endif
+
+  gWebServer.on("/api/system/reset-stats", HTTP_POST, api(handleResetStats));
+  gWebServer.on("/api/system/reboot", HTTP_POST, api(handleReboot));
+  gWebServer.on("/api/system/factory-reset", HTTP_POST, api(handleFactoryReset));
 
   gWebServer.onNotFound(handleNotFound);
   gWebServer.begin();

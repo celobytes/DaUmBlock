@@ -7,23 +7,27 @@
 #include <HTTPClient.h>
 #include <algorithm>
 #include <esp_task_wdt.h>
+#include <esp_heap_caps.h>
 #include "config.h"
 #include "stats.h"
 
 // ============================================================================
 // MicroShield 64-bit FNV-1a + SplitMix64 Bloom Filter + 64-Bucket LittleFS Store
 // ============================================================================
-#if defined(CONFIG_IDF_TARGET_ESP32S2)
-  #define BLOOM_BYTES            8192U                 // 8 KB compact Bloom/sync buffer for ESP32-S2 DRAM
-  #define BUCKET_BUF_HASHES      32U                   // 32 * 32 * 8B = 8,192B exact fit
-#else
-  #define BLOOM_BYTES            16384U                // 16 KB (reused as sync buffer -> huge TLS heap headroom!)
-  #define BUCKET_BUF_HASHES      64U                   // 32 * 64 * 8B = 16,384B exact fit (512B per flush!)
-#endif
+// BLOOM_BYTES and BUCKET_BUF_HASHES come from profile.h.
 #define BLOOM_BITS             (BLOOM_BYTES * 8U)
 #define HASH_BUCKETS           32U                     // Top 5 bits of 64-bit hash (2x fewer flash files!)
 #define MAX_HASHES_PER_BUCKET  2200U                   // 32 * 2,200 = 70,400 unique domains (563 KB -> fits 832 KB OTA LittleFS!)
 #define MIN_FREE_FLASH_BYTES   (128U * 1024U)          // Reserve 128 KB free on LittleFS
+#define SYNC_BUCKET_BUF_BYTES  (HASH_BUCKETS * BUCKET_BUF_HASHES * 8U)
+#define NEG_CACHE_SLOTS        64U                     // recently looked-up hashes known to be absent (512 B)
+#define SYNC_LIST_MAX_MS       180000UL                // one list may take at most 3 minutes...
+#define SYNC_LIST_MAX_BYTES    (12UL * 1024UL * 1024UL) // ...and 12 MB, so a hostile server cannot stall the sync
+#define SYNC_CONNECT_TIMEOUT_MS 8000
+#define SYNC_HANDSHAKE_TIMEOUT_S 12
+
+static_assert((BLOOM_BYTES & (BLOOM_BYTES - 1U)) == 0, "BLOOM_BYTES must be a power of two");
+static_assert(BLOOM_BYTES >= SYNC_BUCKET_BUF_BYTES, "the Bloom buffer doubles as the sync bucket buffer");
 
 #define MAX_RAM_NATIVE_HASHES  112
 #define MAX_RAM_CAT_HASHES     260
@@ -202,25 +206,6 @@ static const char *const *const APP_GAME_CORES[MAX_APPS_GAMES] = {
 // Bedtime entertainment indices (TikTok, FB, IG, YouTube, Discord, Twitch, Netflix, Games)
 static const uint8_t BEDTIME_APP_INDICES[] = { 0, 1, 2, 4, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19 };
 
-// ============================================================================
-// Hash Functions
-// ============================================================================
-inline uint64_t fnv1a64(const char *str) {
-  uint64_t h = 14695981039346656037ULL;
-  while (*str) {
-    h ^= (uint8_t)(*str++);
-    h *= 1099511628211ULL;
-  }
-  return h;
-}
-
-inline uint64_t splitmix64(uint64_t x) {
-  x += 0x9E3779B97F4A7C15ULL;
-  x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
-  x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
-  return x ^ (x >> 31);
-}
-
 typedef void (*SyncLifecycleHook)(bool starting);
 typedef bool (*SyncIsTlsFreeHook)();
 
@@ -229,11 +214,20 @@ typedef bool (*SyncIsTlsFreeHook)();
 // ============================================================================
 class HashEngine {
 public:
-  alignas(8) uint8_t sharedBuf[BLOOM_BYTES];
+  uint8_t *sharedBuf = nullptr;   // BLOOM_BYTES, 8-byte aligned, allocated once at boot
   uint32_t bucketOffset[HASH_BUCKETS + 1];
   uint32_t totalHashes = 0;
   uint32_t estRawBytes = 0;
   uint32_t flushCount = 0;
+  uint32_t droppedOverCapacity = 0;   // domains that did not fit in the store (last sync)
+  bool earlyDeletePending = false;    // old store is removed only once a download really starts
+  bool storeDeletedEarly = false;
+  bool suspendPending = false;        // lookups are switched off only once a download really starts
+  bool storeSuspended = false;
+  bool lastDownloadComplete = false;  // the last list arrived whole
+  uint8_t syncFailStreak = 0;
+  uint64_t negCache[NEG_CACHE_SLOTS]; // direct-mapped; 0 = empty
+  volatile uint32_t negCacheGen = 0;
   bool hashStoreReady = false;
   volatile bool resyncRequested = false;
   volatile bool resyncFullRebuild = false;
@@ -264,7 +258,14 @@ public:
   void begin(SyncLifecycleHook hook = nullptr, SyncIsTlsFreeHook tlsFreeHook = nullptr) {
     lifecycleHook = hook;
     isTlsFreeHook = tlsFreeHook;
-    memset(sharedBuf, 0, sizeof(sharedBuf));
+    if (!sharedBuf) sharedBuf = (uint8_t *)heap_caps_aligned_alloc(8, BLOOM_BYTES, MALLOC_CAP_8BIT);
+    if (!sharedBuf) {
+      Serial.println("[HASH] Sem memoria para o filtro Bloom. Reiniciando...");
+      delay(1000);
+      ESP.restart();
+    }
+    memset(sharedBuf, 0, BLOOM_BYTES);
+    clearNegCache();
     memset(bucketOffset, 0, sizeof(bucketOffset));
     memset(&sync, 0, sizeof(sync));
     safeStrCopy(sync.message, "Pronto", sizeof(sync.message));
@@ -281,26 +282,30 @@ public:
     }
   }
 
+  // BLOOM_K hash functions (profile.h): the best count depends on how many bits
+  // the filter has per stored domain, and the small filters are far from 3.
   inline void bloomAdd(uint64_t h) {
-    uint64_t m1 = splitmix64(h);
-    uint64_t m2 = splitmix64(m1);
-    uint32_t b1 = (uint32_t)(h & (BLOOM_BITS - 1));
-    uint32_t b2 = (uint32_t)(m1 & (BLOOM_BITS - 1));
-    uint32_t b3 = (uint32_t)(m2 & (BLOOM_BITS - 1));
-    sharedBuf[b1 >> 3] |= (uint8_t)(1U << (b1 & 7));
-    sharedBuf[b2 >> 3] |= (uint8_t)(1U << (b2 & 7));
-    sharedBuf[b3 >> 3] |= (uint8_t)(1U << (b3 & 7));
+    uint64_t v = h;
+    for (uint8_t k = 0; k < BLOOM_K; k++) {
+      uint32_t bit = (uint32_t)(v & (BLOOM_BITS - 1));
+      sharedBuf[bit >> 3] |= (uint8_t)(1U << (bit & 7));
+      v = splitmix64(v);
+    }
   }
 
   inline bool bloomMightContain(uint64_t h) const {
-    uint64_t m1 = splitmix64(h);
-    uint64_t m2 = splitmix64(m1);
-    uint32_t b1 = (uint32_t)(h & (BLOOM_BITS - 1));
-    if (!(sharedBuf[b1 >> 3] & (1U << (b1 & 7)))) return false;
-    uint32_t b2 = (uint32_t)(m1 & (BLOOM_BITS - 1));
-    if (!(sharedBuf[b2 >> 3] & (1U << (b2 & 7)))) return false;
-    uint32_t b3 = (uint32_t)(m2 & (BLOOM_BITS - 1));
-    return (sharedBuf[b3 >> 3] & (1U << (b3 & 7))) != 0;
+    uint64_t v = h;
+    for (uint8_t k = 0; k < BLOOM_K; k++) {
+      uint32_t bit = (uint32_t)(v & (BLOOM_BITS - 1));
+      if (!(sharedBuf[bit >> 3] & (1U << (bit & 7)))) return false;
+      v = splitmix64(v);
+    }
+    return true;
+  }
+
+  void clearNegCache() {
+    negCacheGen = negCacheGen + 1;
+    memset(negCache, 0, sizeof(negCache));
   }
 
   void buildBedtimeHashes() {
@@ -406,8 +411,7 @@ public:
     }
     if (in) in.close();
     if (out) out.close();
-    LittleFS.remove(path);
-    LittleFS.rename(tmp, path);
+    atomicReplaceFile(tmp, path);
     if (gFsMutex) xSemaphoreGive(gFsMutex);
 
     reloadCustomRules();
@@ -439,23 +443,41 @@ public:
     return out;
   }
 
-  uint8_t checkDomain(const char *domain) {
+  // Rules held in RAM: allow / deny lists, categories, apps, bedtime, native trackers.
+  uint8_t checkRamRules(const char *domain) {
     if (allowCount > 0 && matchSuffixInArray(domain, allowHashes, allowCount)) return QS_WHITELISTED;
     if (denyCount > 0 && matchSuffixInArray(domain, denyHashes, denyCount)) return QS_BLOCKED_CUSTOM;
     if (categoryHashCount > 0 && matchSuffixInArray(domain, categoryHashes, categoryHashCount)) return QS_BLOCKED_CATEGORY;
     if (appHashCount > 0 && matchSuffixInArray(domain, appHashes, appHashCount)) return QS_BLOCKED_APP;
     if (isBedtimeNow() && bedtimeHashCount > 0 && matchSuffixInArray(domain, bedtimeHashes, bedtimeHashCount)) return QS_BLOCKED_BEDTIME;
     if (nativeHashCount > 0 && matchSuffixInArray(domain, nativeHashes, nativeHashCount)) return QS_BLOCKED_NATIVE;
+    return QS_ALLOWED;
+  }
 
-    if (!hashStoreReady || sync.running || totalHashes == 0) return QS_ALLOWED;
+  // The downloaded blocklists: Bloom filter in RAM, then the sorted store on flash.
+  uint8_t checkBlocklistStore(const char *domain, bool *uncertain = nullptr) {
+    if (!hashStoreReady || totalHashes == 0) return QS_ALLOWED;
 
     const char *p = domain;
     while (p && *p) {
       const char *dot = strchr(p, '.');
       if (!dot) break;
       uint64_t h = fnv1a64(p);
+      gStats.metrics.bloomTests++;
       if (bloomMightContain(h)) {
-        if (binarySearchFlash(h)) return QS_BLOCKED_LIST;
+        gStats.metrics.bloomPass++;
+        // The Bloom filter is small, so the same harmless names keep passing it.
+        // Remember the ones the flash already said "no" to and skip the read.
+        uint32_t slot = (uint32_t)(h >> 20) & (NEG_CACHE_SLOTS - 1U);
+        if (h != 0 && negCache[slot] == h) {
+          gStats.metrics.negCacheHits++;
+        } else {
+          uint32_t gen = negCacheGen;
+          int8_t r = lookupFlashStore(h);
+          if (r > 0) return QS_BLOCKED_LIST;
+          if (r == 0 && gen == negCacheGen && hashStoreReady) negCache[slot] = h; // never cache "busy"
+          if (r < 0 && uncertain) *uncertain = true;
+        }
       }
       p = dot + 1;
     }
@@ -467,7 +489,7 @@ public:
     totalHashes = 0;
     estRawBytes = 0;
     memset(bucketOffset, 0, sizeof(bucketOffset));
-    memset(sharedBuf, 0, sizeof(sharedBuf));
+    memset(sharedBuf, 0, BLOOM_BYTES);
 
     if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
     if (blockFile) blockFile.close();
@@ -502,18 +524,50 @@ public:
       if (gFsMutex) xSemaphoreGive(gFsMutex);
       return false;
     }
-
-    uint64_t chunk[64];
     blockFile.seek(0);
-    while (blockFile.available()) {
-      size_t bytes = blockFile.read((uint8_t *)chunk, sizeof(chunk));
+    if (gFsMutex) xSemaphoreGive(gFsMutex);
+
+    // Rebuild the Bloom filter. The filesystem lock is taken per chunk, so the
+    // web panel and the DNS path are never blocked for the whole (1 s+) pass.
+    uint64_t chunk[64];
+    uint32_t loaded = 0;
+    while (loaded < totalHashes) {
+      if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+      size_t bytes = blockFile ? blockFile.read((uint8_t *)chunk, sizeof(chunk)) : 0;
+      if (gFsMutex) xSemaphoreGive(gFsMutex);
       size_t count = bytes / 8U;
+      if (count == 0) break;
       for (size_t i = 0; i < count; i++) bloomAdd(chunk[i]);
-      vTaskDelay(1);
+      loaded += (uint32_t)count;
+      if ((loaded & 0xFFU) == 0) vTaskDelay(1);
+    }
+    if (loaded != totalHashes) {
+      // Short read: do not serve a half-built filter.
+      if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+      if (blockFile) blockFile.close();
+      if (gFsMutex) xSemaphoreGive(gFsMutex);
+      totalHashes = 0;
+      memset(sharedBuf, 0, BLOOM_BYTES);
+      return false;
     }
 
-    hashStoreReady = true;
+    // The sequential pass above used the default 4 KB buffer. Lookups read
+    // 512-byte windows at random offsets: reopen with a 512-byte buffer, which
+    // saves reads and 3.5 KB of heap.
+    if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+    blockFile.close();
+    blockFile = LittleFS.open("/blocklist.bin", "r");
+    bool reopened = (bool)blockFile;
+    if (reopened) blockFile.setBufferSize(512);
     if (gFsMutex) xSemaphoreGive(gFsMutex);
+    if (!reopened) {
+      totalHashes = 0;
+      memset(sharedBuf, 0, BLOOM_BYTES);
+      return false;
+    }
+
+    clearNegCache();
+    hashStoreReady = true;
     return true;
   }
 
@@ -539,7 +593,7 @@ public:
     safeStrCopy(sync.currentListName, "Iniciando...", sizeof(sync.currentListName));
     safeStrCopy(sync.message, "Atualizando listas em segundo plano...", sizeof(sync.message));
 
-    BaseType_t ok = xTaskCreate(syncTaskTrampoline, "HashSyncTask", 12288, this, 1, &syncTaskHandle);
+    BaseType_t ok = xTaskCreate(syncTaskTrampoline, "HashSyncTask", 14336, this, 1, &syncTaskHandle); // +2 KB: certificate chain validation
     if (ok != pdPASS) {
       sync.running = false;
       sync.hadError = true;
@@ -558,54 +612,53 @@ public:
     resyncRequested = false;
     bool doFull = fullRebuild || resyncFullRebuild;
     resyncFullRebuild = false;
-    return startSyncAsync(doFull);
+    bool started = startSyncAsync(doFull);
+    if (!started && WiFi.status() == WL_CONNECTED) {
+      // Could not create the task right now (memory): keep the request for the next pass.
+      resyncRequested = true;
+      if (doFull) resyncFullRebuild = true;
+    }
+    return started;
   }
 
 private:
-  bool binarySearchFlash(uint64_t target) {
+  // Hashes are uniformly distributed, so the position inside a bucket can be
+  // predicted: one window read almost always settles the lookup (about 1.1
+  // reads on average, against roughly 3 buffer refills for the old binary search).
+  // Returns 1 = present, 0 = absent, -1 = could not look (filesystem busy / store offline).
+  int8_t lookupFlashStore(uint64_t target) {
     uint32_t b = (uint32_t)(target >> 59);
     uint32_t lo = bucketOffset[b];
     uint32_t hi = bucketOffset[b + 1];
-    if (lo >= hi) return false;
+    if (lo >= hi) return 0;
 
     if (gFsMutex) {
-      if (xSemaphoreTake(gFsMutex, pdMS_TO_TICKS(20)) != pdTRUE) return false;
-    }
-    if (!blockFile) {
-      if (gFsMutex) xSemaphoreGive(gFsMutex);
-      return false;
-    }
-
-    while (hi - lo > 32) {
-      uint32_t mid = lo + ((hi - lo) >> 1);
-      uint64_t val = 0;
-      blockFile.seek((size_t)mid * 8U);
-      if (blockFile.read((uint8_t *)&val, 8) != 8) {
-        if (gFsMutex) xSemaphoreGive(gFsMutex);
-        return false;
+      if (xSemaphoreTake(gFsMutex, pdMS_TO_TICKS(20)) != pdTRUE) {
+        gStats.metrics.flashBusy++;
+        return -1;
       }
-      if (val == target) {
-        if (gFsMutex) xSemaphoreGive(gFsMutex);
-        return true;
-      } else if (val < target) lo = mid + 1;
-      else hi = mid;
     }
-
-    uint32_t count = hi - lo;
-    uint64_t slice[32];
-    blockFile.seek((size_t)lo * 8U);
-    size_t rd = blockFile.read((uint8_t *)slice, count * 8U);
+    bool found = false;
+    bool looked = false;
+    uint8_t reads = 0;
+    if (blockFile && hashStoreReady) {
+      looked = true;
+      uint64_t loBound = (uint64_t)b << 59;
+      uint64_t hiBound = (b == HASH_BUCKETS - 1U) ? UINT64_MAX : ((((uint64_t)b + 1ULL) << 59) - 1ULL);
+      File &f = blockFile;
+      auto readAt = [&f](uint32_t index, uint32_t count, uint64_t *out) -> uint32_t {
+        if (!f.seek((size_t)index * 8U)) return 0;
+        return (uint32_t)(f.read((uint8_t *)out, (size_t)count * 8U) / 8U);
+      };
+      found = hashStoreContains(target, lo, hi, loBound, hiBound, readAt, &reads);
+    }
     if (gFsMutex) xSemaphoreGive(gFsMutex);
 
-    uint32_t actual = rd / 8U;
-    uint32_t l = 0, r = actual;
-    while (l < r) {
-      uint32_t m = l + ((r - l) >> 1);
-      if (slice[m] == target) return true;
-      if (slice[m] < target) l = m + 1;
-      else r = m;
-    }
-    return false;
+    if (!looked) return -1;
+    gStats.metrics.flashLookups++;
+    gStats.metrics.flashReads += reads;
+    if (found) gStats.metrics.flashHits++;
+    return found ? 1 : 0;
   }
 
   bool matchSuffixInArray(const char *domain, const uint64_t *arr, uint16_t count) const {
@@ -642,25 +695,6 @@ private:
     return cnt;
   }
 
-  static bool extractDomainFromLine(const char *line, char *out, size_t outSize) {
-    while (*line == ' ' || *line == '\t') line++;
-    if (*line == '\0' || *line == '#' || *line == '!' || *line == '[' || *line == '@') return false;
-    if (line[0] == '|' && line[1] == '|') {
-      line += 2;
-      for (const char *q = line; *q && *q != '^' && *q != '$' && *q != '\r' && *q != '\n'; q++) {
-        if (*q == '/' || *q == '*' || *q == '?') return false;
-      }
-      return normalizeDomain(line, out, outSize);
-    }
-    if (strncmp(line, "0.0.0.0", 7) == 0 && (line[7] == ' ' || line[7] == '\t')) return normalizeDomain(line + 8, out, outSize);
-    if (strncmp(line, "127.0.0.1", 9) == 0 && (line[9] == ' ' || line[9] == '\t')) return normalizeDomain(line + 10, out, outSize);
-    if (strncmp(line, "::", 2) == 0 && (line[2] == ' ' || line[2] == '\t' || line[2] == '1')) {
-      while (*line && *line != ' ' && *line != '\t') line++;
-      return normalizeDomain(line, out, outSize);
-    }
-    return normalizeDomain(line, out, outSize);
-  }
-
   static void syncTaskTrampoline(void *param) {
     HashEngine *self = (HashEngine *)param;
     self->runSyncPipeline();
@@ -694,7 +728,7 @@ private:
     uint16_t cnt = counts[b];
     if (cnt == 0) return;
     counts[b] = 0;
-    if (sync.flashLimitReached) return;
+    if (sync.flashLimitReached) { droppedOverCapacity += cnt; return; }
 
     char p[20];
     bucketPath(b, p, sizeof(p));
@@ -716,8 +750,47 @@ private:
     vTaskDelay(1);
   }
 
+  // Stops lookups and releases the store file before it is rewritten or removed.
+  void suspendStoreForRebuild() {
+    hashStoreReady = false;
+    clearNegCache();
+    if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+    if (blockFile) blockFile.close();
+    if (gFsMutex) xSemaphoreGive(gFsMutex);
+  }
+
+  void finishSyncMetrics(uint32_t startMs, bool failed) {
+    gStats.metrics.syncRuns++;
+    if (failed) gStats.metrics.syncFailures++;
+    gStats.metrics.lastSyncDurationSec = (millis() - startMs) / 1000UL;
+    gStats.metrics.domainsOverCapacity = droppedOverCapacity;
+  }
+
+  // Decides when the next automatic sync runs. A sync that left the house with
+  // far fewer domains than before (connection dropped mid-way) is retried after
+  // 15 min, then hourly, three times at most. Lists that simply keep failing
+  // (a dead URL) do not trigger retries: the store is otherwise healthy.
+  void recordSyncOutcome(uint32_t prevTotal) {
+    time_t now = time(nullptr);
+    uint32_t nowS = (now > 1700000000) ? (uint32_t)now : 0;
+    bool degraded = (totalHashes == 0) || (prevTotal > 0 && totalHashes < prevTotal / 2U);
+    if (!degraded || syncFailStreak >= 3 || nowS == 0) {
+      if (!degraded) syncFailStreak = 0;
+      gConfig.lastSyncEpoch = nowS ? nowS : (uint32_t)(millis() / 1000UL);
+      return;
+    }
+    syncFailStreak++;
+    uint32_t retryIn = (syncFailStreak == 1) ? 900UL : 3600UL;
+    uint32_t interval = (gConfig.autoUpdateMode == 2) ? (7UL * 86400UL) : 86400UL;
+    gConfig.lastSyncEpoch = nowS - interval + retryIn;
+    sync.hadError = true;
+  }
+
   void runSyncPipeline() {
     flushCount = 0;
+    droppedOverCapacity = 0;
+    uint32_t syncStartMs = millis();
+    uint32_t prevTotalHashes = totalHashes;
     bool incremental = !syncFullRebuild && (totalHashes > 0);
     uint32_t oldOffsets[HASH_BUCKETS + 1];
     memcpy(oldOffsets, bucketOffset, sizeof(oldOffsets));
@@ -738,7 +811,7 @@ private:
 
     Serial.printf("[SYNC] Pipeline start (%s) | heap=%lu | stackHWM=%u\n",
                   incremental ? "incremental" : "full",
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
     uint8_t enabledTotal = 0;
     for (uint8_t i = 0; i < gConfig.listCount; i++) {
@@ -774,21 +847,33 @@ private:
     }
     vTaskDelay(pdMS_TO_TICKS(100));
 
-    // Close handle temporarily
-    hashStoreReady = false;
-    if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
-    if (blockFile) blockFile.close();
-    bool deletedOldEarly = false;
-    if (!incremental && freeBefore < 700U * 1024U) {
-      LittleFS.remove("/blocklist.bin");
-      LittleFS.remove("/blocklist.idx");
-      deletedOldEarly = true;
+    // Flash cannot hold the old and the new store together, so a full rebuild
+    // removes the old one first. It is removed only when the first download
+    // actually answers (see streamDownloadAndHash): if the internet is down the
+    // old store survives and the sync is retried later.
+    bool willDeleteEarly = (!incremental && freeBefore < 700U * 1024U);
+    earlyDeletePending = false;
+    storeDeletedEarly = false;
+
+    // The download buckets normally reuse the Bloom buffer, which switches the
+    // list filter off while the lists download. Boards with spare RAM take a
+    // separate buffer instead and keep blocking until the store is swapped.
+    uint64_t *heapBuckets = nullptr;
+#if DAUMBLOCK_FILTER_DURING_SYNC
+    if (!willDeleteEarly && hashStoreReady && dataHeapLargest() > (SYNC_BUCKET_BUF_BYTES + 96U * 1024U)) {
+      heapBuckets = (uint64_t *)heap_caps_aligned_alloc(8, SYNC_BUCKET_BUF_BYTES, MALLOC_CAP_8BIT);
     }
-    if (gFsMutex) xSemaphoreGive(gFsMutex);
+#endif
+    // Without a separate bucket buffer the Bloom buffer is reused, so lookups must
+    // stop. They stop when the first download really answers, not here: during
+    // an outage of the list host every retry would otherwise switch filtering off.
+    storeSuspended = false;
+    suspendPending = (heapBuckets == nullptr);
+    earlyDeletePending = willDeleteEarly;
 
     cleanupTempBuckets();
 
-    uint64_t *bucketsBase = (uint64_t *)sharedBuf;
+    uint64_t *bucketsBase = heapBuckets ? heapBuckets : (uint64_t *)sharedBuf;
     uint16_t bucketCounts[HASH_BUCKETS];
     memset(bucketCounts, 0, sizeof(bucketCounts));
 
@@ -816,10 +901,15 @@ private:
       int16_t httpCode = 0;
       uint32_t listDomains = streamDownloadAndHash(gConfig.lists[i].url, bucketsBase, bucketCounts, rawBytesEstimate, httpCode);
       gListLastStatus[i] = httpCode;
-      if (httpCode == HTTP_CODE_OK && listDomains > 0) {
+      if (httpCode == HTTP_CODE_OK && listDomains > 0 && lastDownloadComplete) {
         gConfig.lists[i].domainCount = listDomains;
         time_t now = time(nullptr);
         gConfig.lists[i].lastUpdated = (now > 1700000000) ? (uint32_t)now : (millis() / 1000UL);
+      } else {
+        // Failed or cut short: forget it, so the next (incremental) sync fetches it again.
+        gConfig.lists[i].domainCount = 0;
+        gConfig.lists[i].lastUpdated = 0;
+        if (httpCode == HTTP_CODE_OK) gListLastStatus[i] = -102; // body incomplete
       }
       vTaskDelay(pdMS_TO_TICKS(50));
     }
@@ -855,21 +945,30 @@ private:
     }
 
     // Safety Guard: If ALL downloads failed (0 hashes collected) and we didn't delete old store, preserve old store!
+    earlyDeletePending = false;
+    suspendPending = false;
+    bool deletedOldEarly = storeDeletedEarly;
     if (sync.hashesCollected == 0 && enabledTotal > 0 && !deletedOldEarly) {
       cleanupTempBuckets();
-      loadHashStoreFromFlash();
+      if (heapBuckets) free(heapBuckets);
+      if (storeSuspended) loadHashStoreFromFlash();
+      finishSyncMetrics(syncStartMs, true);
       sync.phase = 4;
       sync.hadError = true;
       safeStrCopy(sync.message, "Falha ao baixar listas. Hashes anteriores mantidos.", sizeof(sync.message));
+      // Resume DoH before reporting "not running": a queued resync may start right after.
+      if (lifecycleHook) lifecycleHook(false);
       sync.done = true;
       sync.running = false;
-      if (lifecycleHook) lifecycleHook(false);
       return;
     }
 
     for (uint8_t b = 0; b < HASH_BUCKETS; b++) {
       flushBucketBuffer(b, bucketsBase, bucketCounts);
     }
+    if (heapBuckets) { free(heapBuckets); heapBuckets = nullptr; }
+    // From here on the store files are rewritten: lookups stop until the new store loads.
+    if (!storeSuspended) { suspendStoreForRebuild(); storeSuspended = true; }
 
     if (!incremental && !deletedOldEarly) {
       if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
@@ -883,7 +982,7 @@ private:
     safeStrCopy(sync.message, "Ordenando e removendo duplicatas em hash...", sizeof(sync.message));
     Serial.printf("[SYNC] Fase 2 (%s): ordenando buckets | heap=%lu | stackHWM=%u\n",
                   incremental ? "merge" : "full",
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
     uint32_t newOffsets[HASH_BUCKETS + 1];
     memset(newOffsets, 0, sizeof(newOffsets));
@@ -899,11 +998,12 @@ private:
       if (oldBin) oldBin.close();
       cleanupTempBuckets();
       loadHashStoreFromFlash();
+      finishSyncMetrics(syncStartMs, true);
       sync.hadError = true;
       safeStrCopy(sync.message, "Erro de escrita na Flash (LittleFS)", sizeof(sync.message));
+      if (lifecycleHook) lifecycleHook(false);
       sync.running = false;
       sync.done = true;
-      if (lifecycleHook) lifecycleHook(false);
       return;
     }
 
@@ -925,7 +1025,7 @@ private:
         uint32_t hi = oldOffsets[b + 1];
         if (hi > lo) {
           size_t existingCnt = hi - lo;
-          if (existingCnt > sortCap) existingCnt = sortCap;
+          if (existingCnt > sortCap) { droppedOverCapacity += (uint32_t)(existingCnt - sortCap); existingCnt = sortCap; }
           oldBin.seek((size_t)lo * 8U);
           size_t rd = oldBin.read((uint8_t *)sortBuf, existingCnt * 8U);
           count = rd / 8U;
@@ -936,7 +1036,7 @@ private:
         if (bf && count < sortCap) {
           size_t maxBytes = (sortCap - count) * 8U;
           size_t toRead = bf.size();
-          if (toRead > maxBytes) toRead = maxBytes;
+          if (toRead > maxBytes) { droppedOverCapacity += (uint32_t)((toRead - maxBytes) / 8U); toRead = maxBytes; }
           size_t rd = bf.read((uint8_t *)(sortBuf + count), toRead);
           count += rd / 8U;
         }
@@ -987,13 +1087,12 @@ private:
     syncedNativeMask = gConfig.nativeTrackersMask;
     syncedCategoriesMask = gConfig.categoriesMask;
 
-    // PHASE 3: Rebuild 32 KB Bloom Filter
+    // PHASE 3: Rebuild the Bloom filter
     sync.phase = 3;
     safeStrCopy(sync.message, "Construindo filtro Bloom na RAM...", sizeof(sync.message));
     loadHashStoreFromFlash();
 
-    time_t now = time(nullptr);
-    gConfig.lastSyncEpoch = (now > 1700000000) ? (uint32_t)now : (millis() / 1000UL);
+    recordSyncOutcome(prevTotalHashes);
     saveConfig();
 
     sync.phase = 4;
@@ -1004,13 +1103,15 @@ private:
       snprintf(sync.message, sizeof(sync.message),
                "Concluido! %lu dominios convertidos em hash 64-bit", (unsigned long)totalHashes);
     }
-    sync.done = true;
-    sync.running = false;
+    finishSyncMetrics(syncStartMs, sync.hadError);
     Serial.printf("[SYNC] Concluido: %lu hashes unicos | heap=%lu | stackHWM=%u\n",
-                  (unsigned long)totalHashes, (unsigned long)ESP.getFreeHeap(),
+                  (unsigned long)totalHashes, (unsigned long)dataHeapFree(),
                   (unsigned)uxTaskGetStackHighWaterMark(NULL));
 
+    // Resume DoH before reporting "not running": a queued resync may start right after.
     if (lifecycleHook) lifecycleHook(false);
+    sync.done = true;
+    sync.running = false;
   }
 
   void processParsedLine(char *lineBuf, size_t &linePos, char *norm,
@@ -1019,13 +1120,13 @@ private:
     if (linePos == 0) return;
     lineBuf[linePos] = '\0';
     linePos = 0;
-    sync.linesParsed++;
+    sync.linesParsed = sync.linesParsed + 1;
     if ((sync.linesParsed % 5000UL) == 0) {
       Serial.printf("[SYNC] %s: %lu linhas, %lu hashes | heap=%lu | stackHWM=%u\n",
                     sync.currentListName, (unsigned long)sync.linesParsed, (unsigned long)sync.hashesCollected,
-                    (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                    (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
     }
-    if (extractDomainFromLine(lineBuf, norm, 128)) {
+    if (extractBlocklistDomain(lineBuf, norm, 128)) {
       uint64_t h = fnv1a64(norm);
       uint8_t b = (uint8_t)(h >> 59);
       uint16_t pos = bucketCounts[b];
@@ -1035,7 +1136,7 @@ private:
         flushBucketBuffer(b, bucketsBase, bucketCounts);
       }
       listDomains++;
-      sync.hashesCollected++;
+      sync.hashesCollected = sync.hashesCollected + 1;
       rawBytesEstimate += strlen(norm) + 1;
     }
   }
@@ -1045,6 +1146,7 @@ private:
                                  int16_t &httpCodeOut) {
     uint32_t listDomains = 0;
     httpCodeOut = 0;
+    lastDownloadComplete = false;
     bool isHttps = (strncmp(url, "https://", 8) == 0);
     WiFiClientSecure *secClient = isHttps ? new WiFiClientSecure() : nullptr;
     WiFiClient *plainClient = isHttps ? nullptr : new WiFiClient();
@@ -1060,13 +1162,17 @@ private:
       HTTPClient http;
       http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
       http.setTimeout(15000);
+      http.setConnectTimeout(SYNC_CONNECT_TIMEOUT_MS);
       http.setReuse(false);
-      http.setUserAgent("DaUmBlock-HashEngine/3.2");
+      // We parse the raw body stream below. HTTP/1.0 forbids chunked transfer
+      // encoding, whose size lines would otherwise be read as (and corrupt) domains.
+      http.useHTTP10(true);
+      http.setUserAgent("DaUmBlock/" DAUMBLOCK_VERSION);
 
       bool began = false;
       if (isHttps) {
-        secClient->setInsecure();
-        secClient->setTimeout(15);
+        applyTlsTrust(*secClient); // certificate validated unless the user turned it off
+        secClient->setHandshakeTimeout(SYNC_HANDSHAKE_TIMEOUT_S); // default would be 120 s
         began = http.begin(*secClient, url);
       } else {
         began = http.begin(*plainClient, url);
@@ -1081,14 +1187,31 @@ private:
         int code = http.GET();
         httpCodeOut = (int16_t)code;
         Serial.printf("[SYNC] GET %s -> HTTP %d (len=%d, heap=%lu)\n",
-                      url, code, http.getSize(), (unsigned long)ESP.getFreeHeap());
+                      url, code, http.getSize(), (unsigned long)dataHeapFree());
 
         if (code != HTTP_CODE_OK) {
           sync.hadError = true;
           snprintf(sync.message, sizeof(sync.message), "Erro HTTP %d ao baixar %s", code, sync.currentListName);
         } else {
+          if (suspendPending) {
+            suspendPending = false;
+            suspendStoreForRebuild();
+            storeSuspended = true;
+          }
+          if (earlyDeletePending) {
+            // The server is answering: now it is safe to give up the old store.
+            earlyDeletePending = false;
+            if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
+            LittleFS.remove("/blocklist.bin");
+            LittleFS.remove("/blocklist.idx");
+            if (gFsMutex) xSemaphoreGive(gFsMutex);
+            storeDeletedEarly = true;
+          }
           WiFiClient *stream = http.getStreamPtr();
           int remaining = http.getSize();
+          uint32_t listStartMs = millis();
+          uint32_t listBytes = 0;
+          bool aborted = false;
 
           char lineBuf[200];
           size_t linePos = 0;
@@ -1098,6 +1221,12 @@ private:
 
           while ((http.connected() || stream->available() > 0) && (remaining > 0 || remaining == -1)) {
             if (sync.flashLimitReached) break;
+            if ((millis() - listStartMs) > SYNC_LIST_MAX_MS || listBytes > SYNC_LIST_MAX_BYTES) {
+              Serial.printf("[SYNC] Lista '%s' interrompida: limite de tempo/tamanho\n", sync.currentListName);
+              sync.hadError = true;
+              aborted = true;
+              break;
+            }
             int avail = stream->available();
             if (avail > 0) {
               lastDataMs = millis();
@@ -1107,6 +1236,7 @@ private:
 
               int n = stream->readBytes(netBuf, toRead);
               if (n <= 0) continue;
+              listBytes += (uint32_t)n;
               if (remaining > 0) remaining -= n;
 
               for (int idx = 0; idx < n; idx++) {
@@ -1123,6 +1253,7 @@ private:
               int b = stream->read();
               if (b >= 0) {
                 lastDataMs = millis();
+                listBytes++;
                 if (remaining > 0) remaining--;
                 char c = (char)b;
                 if (c == '\n' || c == '\r') {
@@ -1132,7 +1263,7 @@ private:
                 }
               } else {
                 if (!http.connected()) break;
-                if (millis() - lastDataMs > 15000UL) break;
+                if (millis() - lastDataMs > 15000UL) { aborted = true; break; }
                 vTaskDelay(pdMS_TO_TICKS(10));
               }
             }
@@ -1140,6 +1271,13 @@ private:
 
           if (linePos > 0 && !sync.flashLimitReached) {
             processParsedLine(lineBuf, linePos, norm, bucketsBase, bucketCounts, listDomains, rawBytesEstimate);
+          }
+          // Whole body received? With a known length nothing may be missing; a stop
+          // forced by the flash limit is not the server's fault.
+          lastDownloadComplete = sync.flashLimitReached || (!aborted && remaining <= 0);
+          if (!lastDownloadComplete) {
+            sync.hadError = true;
+            Serial.printf("[SYNC] Lista '%s' chegou incompleta\n", sync.currentListName);
           }
         }
         http.end();
@@ -1150,7 +1288,7 @@ private:
     delete plainClient;
     Serial.printf("[SYNC] Lista '%s': %lu dominios extraidos | heap=%lu | stackHWM=%u\n",
                   sync.currentListName, (unsigned long)listDomains,
-                  (unsigned long)ESP.getFreeHeap(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+                  (unsigned long)dataHeapFree(), (unsigned)uxTaskGetStackHighWaterMark(NULL));
     return listDomains;
   }
 };

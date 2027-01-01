@@ -4,17 +4,10 @@
 #include <LittleFS.h>
 #include <IPAddress.h>
 #include <time.h>
+#include <esp_timer.h>
+#include <esp_heap_caps.h>
 #include "config.h"
 
-#if defined(CONFIG_IDF_TARGET_ESP32S2)
-  #define QUERY_LOG_SIZE     20
-  #define BLOCKED_LOG_SIZE   24
-  #define MAX_KNOWN_CLIENTS  16
-#else
-  #define QUERY_LOG_SIZE     60
-  #define BLOCKED_LOG_SIZE   80
-  #define MAX_KNOWN_CLIENTS  28
-#endif
 #define TOP_TABLE_SIZE     20
 #define TOP_REPORT_COUNT   10
 #define MAX_HISTORY_DAYS   90
@@ -88,14 +81,104 @@ struct PersistentStats {
   DailyStatEntry dailyHistory[MAX_HISTORY_DAYS];
 };
 
+// ============================================================================
+// Runtime diagnostics. Plain uint32_t counters in RAM (about 400 bytes): cheap
+// enough for the ESP32-C3 and never written to flash.
+// ============================================================================
+enum LatencyPath : uint8_t {
+  LP_LOCAL = 0, // answered by the ESP32 itself (blocked, local DNS, safe redirect)
+  LP_CACHE = 1,
+  LP_DOH   = 2,
+  LP_UDP   = 3,
+  LP_COUNT = 4
+};
+
+enum QtypeSlot : uint8_t { QT_A = 0, QT_AAAA = 1, QT_HTTPS = 2, QT_PTR = 3, QT_OTHER = 4, QT_COUNT = 5 };
+
+#define QS_STATUS_COUNT 11
+
+struct RuntimeMetrics {
+  // Upstream (DoH counters have a single writer: the DoH worker task)
+  uint32_t dohOk;
+  uint32_t dohFail;
+  uint32_t dohOversize;                 // DoH answers larger than DOH_MAX_PKT
+  uint32_t dohHandshakes;               // TLS connections opened
+  uint32_t dohLastHandshakeMs;
+  uint32_t dohMaxHandshakeMs;
+  uint32_t dohQueueFull;                // queries that overflowed the DoH queue
+  uint32_t dohBreakerTrips;             // times DoH was paused after repeated failures
+  uint32_t plaintextFallback;           // queries sent in clear text while DoH was selected
+  uint32_t strictDropped;               // queries refused because strict DoH forbids plaintext
+  uint32_t udpSent;
+  uint32_t udpRetry;                    // retried on the secondary upstream
+  uint32_t udpTimeout;                  // no upstream answer at all
+  uint32_t udpEvicted;                  // pending query overwritten by a newer one
+  uint32_t upstreamRejected;            // replies dropped: wrong source or question mismatch
+
+  // Cache
+  uint32_t cacheHit;
+  uint32_t cacheMiss;
+  uint32_t cacheStore;
+  uint32_t cacheEvict;                  // live entry replaced
+
+  // Filter engine
+  uint32_t bloomTests;
+  uint32_t bloomPass;                   // Bloom said "maybe" -> flash lookup needed
+  uint32_t flashLookups;
+  uint32_t flashHits;                   // lookup confirmed a blocked domain
+  uint32_t flashReads;                  // LittleFS reads spent on lookups
+  uint32_t flashBusy;                   // lookup skipped because the filesystem was busy
+  uint32_t negCacheHits;                // flash reads avoided by the "known absent" cache
+
+  // Ingress
+  uint32_t dropNonLan;
+  uint32_t dropMalformed;
+  uint32_t truncatedReplies;            // answers sent with the TC bit
+
+  uint32_t qtypeCount[QT_COUNT];
+  uint32_t statusCount[QS_STATUS_COUNT];
+
+  // Latency per path: fixed-bucket histogram (see core_util.h) + maximum
+  uint32_t latHist[LP_COUNT][LAT_BUCKETS];
+  uint32_t latMaxMs[LP_COUNT];
+  uint32_t localMaxUs;                  // slowest local decision, microseconds
+  uint64_t localTotalUs;
+  uint32_t localCount;
+
+  // Health
+  uint32_t loopMaxGapMs;                // longest stall of the DNS service loop
+  uint32_t wifiReconnects;
+  uint32_t syncRuns;
+  uint32_t syncFailures;
+  uint32_t lastSyncDurationSec;
+  uint32_t domainsOverCapacity;         // domains dropped in the last sync (store full)
+  uint32_t bootCount;                   // persisted in NVS
+  uint32_t crashCount;                  // boots caused by panic / watchdog / brownout (NVS)
+};
+
+inline uint8_t qtypeSlot(uint16_t qtype) {
+  switch (qtype) {
+    case 1:  return QT_A;
+    case 28: return QT_AAAA;
+    case 64: case 65: return QT_HTTPS;
+    case 12: return QT_PTR;
+    default: return QT_OTHER;
+  }
+}
+
+inline uint64_t uptimeSeconds() {
+  return (uint64_t)esp_timer_get_time() / 1000000ULL;
+}
+
 class StatsEngine {
 public:
   PersistentStats data;
-  QueryLogEntry logRing[QUERY_LOG_SIZE];
+  RuntimeMetrics metrics;
+  QueryLogEntry *logRing = nullptr;      // QUERY_LOG_SIZE entries (heap, allocated once at boot)
   uint16_t logHead = 0;
 
   // Dedicated ring buffer exclusively for blocked domains!
-  QueryLogEntry blockedRing[BLOCKED_LOG_SIZE];
+  QueryLogEntry *blockedRing = nullptr;  // BLOCKED_LOG_SIZE entries
   uint16_t blockedHead = 0;
 
   TopDomainEntry topQueried[TOP_TABLE_SIZE];
@@ -106,13 +189,21 @@ public:
 
   bool dirty = false;
   uint32_t lastSaveMs = 0;
+  bool clientsDirty = false;
+  uint32_t lastClientsSaveMs = 0;
 
   void begin() {
     memset(&data, 0, sizeof(data));
     data.magic = 0x57A75002;
     data.lastHourIndex = -1;
-    memset(logRing, 0, sizeof(logRing));
-    memset(blockedRing, 0, sizeof(blockedRing));
+    memset(&metrics, 0, sizeof(metrics));
+    if (!logRing) logRing = (QueryLogEntry *)calloc(QUERY_LOG_SIZE, sizeof(QueryLogEntry));
+    if (!blockedRing) blockedRing = (QueryLogEntry *)calloc(BLOCKED_LOG_SIZE, sizeof(QueryLogEntry));
+    if (!logRing || !blockedRing) {
+      Serial.println("[STATS] Sem memoria para os logs de consulta. Reiniciando...");
+      delay(1000);
+      ESP.restart();
+    }
     memset(topQueried, 0, sizeof(topQueried));
     memset(topBlocked, 0, sizeof(topBlocked));
     memset(topClients, 0, sizeof(topClients));
@@ -120,7 +211,43 @@ public:
     loadFromFlash();
     loadClientNames();
     applyRetentionPruning();
+    loadBootCounters();
     lastSaveMs = millis();
+  }
+
+  // Boot / crash counters live in NVS: one small write per boot, no LittleFS wear.
+  void loadBootCounters() {
+    Preferences prefs;
+    if (!prefs.begin("daumblock", false)) return;
+    metrics.bootCount = prefs.getUInt("boots", 0) + 1;
+    metrics.crashCount = prefs.getUInt("crashes", 0);
+    esp_reset_reason_t rr = esp_reset_reason();
+    if (rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT ||
+        rr == ESP_RST_WDT || rr == ESP_RST_BROWNOUT) {
+      metrics.crashCount++;
+      prefs.putUInt("crashes", metrics.crashCount);
+    }
+    prefs.putUInt("boots", metrics.bootCount);
+    prefs.end();
+  }
+
+  void recordLatency(uint8_t path, uint32_t latencyMs) {
+    if (path >= LP_COUNT) return;
+    metrics.latHist[path][latencyBucketIndex(latencyMs)]++;
+    if (latencyMs > metrics.latMaxMs[path]) metrics.latMaxMs[path] = latencyMs;
+  }
+
+  void recordLocalDecisionUs(uint32_t us) {
+    metrics.localTotalUs += us;
+    metrics.localCount++;
+    if (us > metrics.localMaxUs) metrics.localMaxUs = us;
+  }
+
+  void resetMetrics() {
+    uint32_t boots = metrics.bootCount, crashes = metrics.crashCount;
+    memset(&metrics, 0, sizeof(metrics));
+    metrics.bootCount = boots;
+    metrics.crashCount = crashes;
   }
 
   uint32_t getCurrentTimestamp() {
@@ -235,12 +362,28 @@ public:
     data.dailyHistory[target].blocked = isBlocked ? 1 : 0;
   }
 
-  void recordQuery(const char *domain, uint32_t clientIp, uint16_t qtype, uint8_t status, uint16_t latencyMs) {
+  // Seconds since a client last asked anything, or -1 when nobody has since power-on.
+  // Lifetime totals survive reboots, so they cannot tell whether the house is
+  // using this device as its DNS right now.
+  uint32_t lastQueryMs = 0;
+  bool sawQuery = false;
+  int32_t queryIdleSeconds() const {
+    if (!sawQuery) return -1;
+    return (int32_t)((millis() - lastQueryMs) / 1000UL);
+  }
+
+  void recordQuery(const char *domain, uint32_t clientIp, uint16_t qtype, uint8_t status,
+                   uint16_t latencyMs, uint8_t path = LP_LOCAL) {
     rotateHourlyIfNeeded();
     touchKnownClient(clientIp);
 
+    lastQueryMs = millis();
+    sawQuery = true;
     data.totalQueries++;
     data.totalLatencyMs += latencyMs;
+    recordLatency(path, latencyMs);
+    metrics.qtypeCount[qtypeSlot(qtype)]++;
+    if (status < QS_STATUS_COUNT) metrics.statusCount[status]++;
 
     bool isBlocked = isBlockedStatus(status);
     recordDailyStat(isBlocked);
@@ -327,6 +470,7 @@ public:
     // Clean up trailing .local / .lan / spaces
     char clean[32];
     safeStrCopy(clean, discoveredName, sizeof(clean));
+    sanitizeNetworkText(clean, true); // comes from any device on the LAN: never trust it
     size_t len = strlen(clean);
     while (len > 0 && (clean[len - 1] == ' ' || clean[len - 1] == '.')) clean[--len] = '\0';
     char *dotLocal = strstr(clean, ".local");
@@ -339,7 +483,7 @@ public:
 
     if (strcmp(knownClients[idx].name, clean) != 0) {
       safeStrCopy(knownClients[idx].name, clean, sizeof(knownClients[idx].name));
-      saveClientNames();
+      clientsDirty = true; // written by periodicSave(), at most once a minute: no flash write per packet
     }
   }
 
@@ -347,6 +491,9 @@ public:
     int idx = findOrCreateClient(ip);
     if (idx < 0) return;
     safeStrCopy(knownClients[idx].name, customName, sizeof(knownClients[idx].name));
+    for (char *c = knownClients[idx].name; *c; c++) {
+      if ((unsigned char)*c < 0x20 || *c == 0x7F) *c = ' '; // keeps clients.txt one record per line
+    }
     knownClients[idx].customName = (customName && customName[0] != '\0');
     if (icon <= 5) knownClients[idx].icon = icon;
     knownClients[idx].probeAttempted = true;
@@ -381,6 +528,8 @@ public:
   }
 
   void saveClientNames() {
+    clientsDirty = false;
+    lastClientsSaveMs = millis();
     if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
     File f = LittleFS.open("/clients.tmp", "w");
     if (f) {
@@ -392,8 +541,7 @@ public:
         }
       }
       f.close();
-      LittleFS.remove("/clients.txt");
-      LittleFS.rename("/clients.tmp", "/clients.txt");
+      atomicReplaceFile("/clients.tmp", "/clients.txt");
     }
     if (gFsMutex) xSemaphoreGive(gFsMutex);
   }
@@ -422,6 +570,8 @@ public:
                 knownClients[slot].icon = 0;
                 safeStrCopy(knownClients[slot].name, line.substring(p2 + 1).c_str(), sizeof(knownClients[slot].name));
               }
+              if (!knownClients[slot].customName) sanitizeNetworkText(knownClients[slot].name, true);
+              if (knownClients[slot].icon > 5) knownClients[slot].icon = 0;
               knownClients[slot].probeAttempted = knownClients[slot].customName;
               slot++;
             }
@@ -437,16 +587,19 @@ public:
     if (dirty && (millis() - lastSaveMs >= 1800000UL)) {
       saveToFlash();
     }
+    if (clientsDirty && (millis() - lastClientsSaveMs >= 60000UL)) {
+      saveClientNames();
+    }
   }
 
   void saveToFlash() {
     if (gFsMutex) xSemaphoreTake(gFsMutex, portMAX_DELAY);
     File f = LittleFS.open("/stats.tmp", "w");
     if (f) {
-      f.write((const uint8_t *)&data, sizeof(data));
+      size_t w = f.write((const uint8_t *)&data, sizeof(data));
       f.close();
-      LittleFS.remove("/stats.bin");
-      LittleFS.rename("/stats.tmp", "/stats.bin");
+      if (w == sizeof(data)) atomicReplaceFile("/stats.tmp", "/stats.bin");
+      else LittleFS.remove("/stats.tmp");
     }
     if (gFsMutex) xSemaphoreGive(gFsMutex);
     dirty = false;
@@ -472,11 +625,12 @@ public:
     memset(&data, 0, sizeof(data));
     data.magic = 0x57A75002;
     data.lastHourIndex = getCurrentHourBucket();
-    memset(logRing, 0, sizeof(logRing));
-    memset(blockedRing, 0, sizeof(blockedRing));
+    memset(logRing, 0, QUERY_LOG_SIZE * sizeof(QueryLogEntry));
+    memset(blockedRing, 0, BLOCKED_LOG_SIZE * sizeof(QueryLogEntry));
     memset(topQueried, 0, sizeof(topQueried));
     memset(topBlocked, 0, sizeof(topBlocked));
     memset(topClients, 0, sizeof(topClients));
+    resetMetrics();
     logHead = 0;
     blockedHead = 0;
     saveToFlash();

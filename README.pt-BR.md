@@ -50,7 +50,7 @@ Se o objetivo é ter um bloqueador de anúncios silencioso rodando 24/7 na rede 
 | **Consumo de energia** | ~0,5 W (roda na porta USB do roteador) | ~3–5 W |
 | **Instalação inicial** | ~2 minutos pelo navegador, sem programar | Imagem de SO, SSH e pacotes Linux |
 | **Manutenção** | Listas atualizadas sozinhas, sem SO para manter | Atualizações periódicas de Linux e cartão SD |
-| **Capacidade de listas** | Até 96.000 domínios em 4 MB de Flash | Praticamente ilimitada |
+| **Capacidade de listas** | Até 70.400 domínios em 4 MB de Flash | Praticamente ilimitada |
 
 ---
 
@@ -60,20 +60,21 @@ Se o objetivo é ter um bloqueador de anúncios silencioso rodando 24/7 na rede 
   <img src="docs/assets/architecture-pt.svg" alt="Arquitetura DNS do DáUmBlock" width="720" />
 </p>
 
-Os dispositivos da rede enviam consultas DNS para o ESP32 na porta `53`. Domínios bloqueados recebem resposta imediata `0.0.0.0` usando um Bloom Filter de 16 KB em RAM apoiado por hashes ordenados de 64 bits no LittleFS. Domínios liberados seguem por DNS-over-HTTPS (DoH) criptografado.
+Os dispositivos da rede enviam consultas DNS para o ESP32 na porta `53`. Domínios bloqueados recebem resposta imediata `0.0.0.0` usando um Bloom Filter em RAM (16 KB no ESP32-C3) apoiado por hashes ordenados de 64 bits no LittleFS. Domínios liberados seguem por DNS-over-HTTPS (DoH) criptografado, com o certificado do servidor validado.
 
 ---
 
 ## O que ele faz
 
-- **Motor de hash 64-bit compacto:** Converte listas Hosts, AdGuard (`||domain^`) e listas simples de domínios em hashes ordenados de 8 bytes no LittleFS, economizando ~70% de espaço e comportando até **96.000 domínios únicos** em um ESP32 de 4 MB, com consultas abaixo de 1 ms e sincronização incremental em segundo plano.
-- **Catálogo oficial do AdGuard Home:** Já vem com **AdGuard DNS Filter** e **URLHaus Malware** ativados de fábrica, além de um catálogo embutido com **60+ listas oficiais do AdGuard Home** para ativar em um clique.
-- **DNS-over-HTTPS (DoH) criptografado:** Encaminha todas as consultas externas via HTTPS (RFC 8484) usando AdGuard DNS e Quad9 por padrão, ou qualquer servidor DoH personalizado (Cloudflare, Google, NextDNS, ControlD, etc.).
+- **Motor de hash 64-bit compacto:** Converte listas Hosts, AdGuard (`||domain^`) e listas simples de domínios em hashes ordenados de 8 bytes no LittleFS, economizando ~70% de espaço e comportando até **70.400 domínios únicos** em um ESP32 de 4 MB, com sincronização incremental em segundo plano. Listas maiores são cortadas, e a página de Diagnóstico mostra quantos domínios ficaram de fora.
+- **Catálogo oficial do AdGuard Home:** Já vem com três listas compactas que cabem inteiras na placa (**URLHaus Malware**, **Peter Lowe's Blocklist** e **Dan Pollock's List**, cerca de 19 mil domínios de redes de anúncio e malware), além de um catálogo embutido com **60+ listas oficiais do AdGuard Home** para ativar em um clique.
+- **DNS-over-HTTPS (DoH) criptografado:** Encaminha as consultas externas via HTTPS (RFC 8484) usando AdGuard DNS e Quad9 por padrão, ou qualquer servidor DoH personalizado (Cloudflare, Google, NextDNS, ControlD, etc.). Os certificados dos servidores são validados. Em rajadas, durante a atualização das listas ou em respostas muito grandes, uma consulta pode cair para UDP em texto aberto; ligue o **DoH estrito** em *Configurações > Segurança* para recusar texto aberto.
 - **Controle parental:** Força o **Modo Restrito do YouTube** (Moderado ou Estrito) e o **SafeSearch** (Google e Bing) em celulares, PCs e Smart TVs. Inclui **agenda de sono e estudo**, categorias de conteúdo (Adulto, Apostas, Namoro, Redes Sociais) e **20 apps e jogos em um clique** (TikTok, Instagram, Roblox, Fortnite, Minecraft, Free Fire, entre outros).
 - **Bloqueio de telemetria de SO e Smart TV:** Proteção embutida mais feeds oficiais **HaGeZi** para Xiaomi, Samsung, Apple, Windows/Office, Smart TVs LG/Roku, Android e Huawei/Oppo/Vivo.
 - **Registros de DNS local (A, AAAA e curingas):** Cadastre até 64 domínios personalizados na rede local (como `nas.local`, `homeassistant.lan` ou `*.lab.home`) apontando para endereços IPv4 ou IPv6 direto pelo painel web, salvos no LittleFS e ativos mesmo com o bloqueio de anúncios pausado.
 - **Descoberta local de dispositivos:** Identifica aparelhos na LAN via NetBIOS, Reverse PTR do roteador e mDNS, permitindo dar nomes personalizados e ícones (*Celular, PC, Smart TV, Console, Tablet*).
-- **Segurança e estabilidade 24/7:** Login administrativo SHA-256 com salt e proteção contra força bruta, proteção CSRF, headers de segurança, validação anti-SSRF, porta 53 restrita à LAN e desligamento automático do Wi-Fi de setup após conectar (com opção de senha WPA2, SSID oculto ou desativação do AP de recuperação). Usa proxy DNS não-bloqueante com cache LRU de 32 entradas em RAM, watchdog de hardware (30s), reconexão automática de Wi-Fi e gravação de estatísticas a cada 30 minutos para poupar a Flash.
+- **Segurança e estabilidade 24/7:** Login administrativo com PBKDF2-HMAC-SHA256 e proteção contra força bruta, proteção CSRF, headers de segurança e Content-Security-Policy, validação anti-SSRF, porta 53 restrita à LAN, validação de certificado TLS no DoH e no download das listas, respostas dos servidores conferidas com a pergunta feita (ID e porta de origem aleatórios) e desligamento automático do Wi-Fi de setup após conectar (com opção de senha WPA2, SSID oculto ou desativação do AP de recuperação). O AP de recuperação nunca sobe aberto: sem uma senha sua, ele usa uma senha gerada para a placa, mostrada em *Configurações > Rede & Anti-Vizinhos*. A atualização do firmware pelo Wi-Fi (OTA) vem **desligada** e só funciona com senha. Usa proxy DNS não-bloqueante com cache LRU em RAM, watchdog de hardware (30s), reconexão automática de Wi-Fi e gravação de estatísticas a cada 30 minutos para poupar a Flash.
+- **Diagnóstico:** *Configurações > Diagnóstico* mostra percentis de latência por caminho (local, cache, DoH, UDP), quantas consultas saíram cifradas e quantas em texto aberto, taxa de acerto do cache, falso positivo medido do Bloom, leituras de flash por busca, memória livre, reconexões do Wi-Fi e contadores de boot e de travamento. Os contadores ficam só na RAM.
 
 ---
 
@@ -108,7 +109,7 @@ Clique em **Connect**, depois em **Install DáUmBlock**, e aguarde cerca de **15
 1. Alimente o ESP32 (pode ser um carregador USB comum de celular ou a porta USB do roteador). O LED de status piscará lentamente.
 2. No celular ou PC, conecte-se à rede temporária **`DáUmBlock-Setup`** (rede aberta, sem senha inicial).
 3. Abra o Chrome ou Safari e acesse **`http://192.168.4.1`** (endereço `http://` simples, porta 80).
-4. Crie seu usuário e senha de administrador.
+4. Crie seu usuário e senha de administrador (8+ caracteres). Por segurança, isso só funciona até 10 minutos depois de ligar a placa; passado esse tempo, dê um toque no botão **BOOT** (ou religue a placa) e continue.
 5. Escolha sua rede Wi-Fi **2.4 GHz** (o ESP32 não suporta 5 GHz), digite a senha e **ative o IP Fixo (Static IP)** (por exemplo, `192.168.1.53`).
 6. Salve e anote o endereço IP para o passo seguinte.
 
@@ -239,9 +240,48 @@ Apenas o pacote oficial de placas **esp32 by Espressif Systems** é necessário.
    - **USB CDC On Boot:** `Enabled` *(para chips com USB nativo: C3, S2, S3, C6)*
    - **Flash Mode:** `DIO`
    - **Flash Size:** `4MB (32Mb)` *(ou maior)*
-   - **Partition Scheme:** **`No OTA (2MB APP/2MB SPIFFS)`** *(obrigatório)*
+   - **Partition Scheme:** **`Custom`** *(usa o `partitions.csv` da pasta do sketch: dois slots de app de 1,6 MB + LittleFS)*
 3. Clique em **Upload**.
 
-Para recompilar os binários dos 5 chips para o GitHub Pages após alterar o código, execute `build-web-installer.bat` no Windows.
+**Dependências:** não há bibliotecas externas. O que o projeto usa (Wi-Fi, LittleFS, servidor web, mbedTLS, mDNS, OTA) já vem no pacote de placas da Espressif.
+
+| Para | Você precisa de |
+| :--- | :--- |
+| Compilar pela IDE | Arduino IDE 2 + pacote **esp32 by Espressif Systems** |
+| Compilar pelo terminal (`tools/build.sh`) | `arduino-cli`, Bash e o mesmo pacote: `arduino-cli core install esp32:esp32` |
+| Alterar o painel (`tools/build_ui.py`) | Python 3 (só a biblioteca padrão) |
+| Rodar os testes (`tests/host/run.sh`) | Um compilador C++17 (`g++` ou `clang++`) e Python 3 |
+
+Use o **core esp32 3.3 ou mais novo**: cores antigos compilam, mas sem validação de certificado, e o OTA por Wi-Fi não consegue autenticar (ele depende do esquema de senha com SHA-256 do core 3.3).
+
+Para recompilar os binários dos 5 chips para o GitHub Pages após alterar o código, execute `build-web-installer.bat` no Windows ou `tools/build.sh --publish` no macOS / Linux (precisa do `arduino-cli`). `tools/build.sh` sozinho compila todas as placas e mostra o uso de flash e RAM.
+
+**Editando o painel web:** o código-fonte do painel é `web/panel.html`. Depois de alterá-lo, rode `python3 tools/build_ui.py` para regenerar o `web_ui.h` (o painel vai embutido em gzip).
+
+**Testes:** `tests/host/run.sh` roda no seu computador os testes da lógica pura (leitura de pacotes DNS, checagem de URL, hash, buscas).
+
+**Perfis de compilação:** o mesmo código gera três perfis (veja `profile.h`). O chip escolhe entre LITE e COMPACT; o FULL só entra por flag.
+
+| | COMPACT (ESP32 clássico, S2) | LITE (ESP32-C3, C6, S3) | FULL (só por flag) |
+| :--- | :--- | :--- | :--- |
+| Papel | Chips com menos memória de dados | Hardware de referência do projeto | Placas com memória sobrando (PSRAM) |
+| Serviço DNS | Laço principal | Laço principal | Tarefa própria fixada em um núcleo |
+| Cache de respostas | 32 entradas (S2: 12) | 32 entradas | 64 entradas, respostas maiores |
+| Filtro Bloom | 8 KB, 1 sonda | 16 KB, 2 sondas | 32 KB, 3 sondas |
+| Registro de consultas / aparelhos | 40 + 40 entradas / 28 (S2: 20 + 24 / 16) | 60 + 80 entradas / 28 | 120 + 120 entradas / 48 |
+| Prometheus em `/metrics` | Não | Não | Sim (token bearer) |
+
+Nos três, o painel web roda em tarefa própria. Force um perfil com `-DDAUMBLOCK_PROFILE_COMPACT=1`, `-DDAUMBLOCK_PROFILE_LITE=1` ou `-DDAUMBLOCK_PROFILE_FULL=1`.
+
+**Por que o ESP32 clássico usa o perfil menor:** medido em um ESP32-D0WD-V3 sem PSRAM, sobram cerca de 70 KB de memória de dados com o Wi-Fi ligado, e baixar uma lista por TLS ocupa uns 55 KB disso. O perfil FULL custa cerca de 65 KB a mais que o LITE: nesse chip ele deixou menos de 1 KB livre e a placa parou de responder na rede. Com o perfil COMPACT a mesma placa fica com cerca de 77 KB livres em repouso e atende painel e DNS durante a atualização das listas. O ESP32-S2 não foi medido e fica com as menores tabelas. Por isso o FULL nunca é escolhido sozinho; use-o só em uma placa cuja memória livre você mediu (*Configurações > Diagnóstico*).
+
+**Limites conhecidos:**
+- O bloqueio por lista pausa enquanto as listas baixam (cerca de um minuto por dia): a flash não comporta a lista antiga e a nova ao mesmo tempo. Se o download nem começa, a lista antiga é mantida.
+- Não há DNS por TCP (porta 53). Uma resposta maior que o limite UDP do cliente volta truncada e não pode ser repetida por TCP.
+- Com o **DoH estrito**, consultas fora do cache falham durante a atualização das listas, quando os servidores DoH estão fora do ar e em respostas acima de 768 bytes.
+- Um roteador que distribui **servidor DNS IPv6** (ou um aparelho com DNS-over-HTTPS próprio ou VPN) passa por fora do ESP32. Aponte só o DNS IPv4 para ele e deixe o DNS IPv6 vazio no roteador.
+- O painel é HTTP simples na sua rede. Use uma senha que você não usa em outro lugar.
+
+**Atualizando da 3.2:** no ESP32-C3, configurações, conta, Wi-Fi e regras são mantidos. As imagens 3.2 do instalador web para ESP32 clássico, S2, S3 e C6 usavam outro layout de partições (2 MB de app, sem slot de OTA); agora todas as placas usam o `partitions.csv`, então nessas quatro o armazenamento é reformatado e o assistente de configuração roda de novo. O OTA por Wi-Fi fica desligado até você definir uma senha, e a senha do administrador é regravada com o novo algoritmo no próximo login. Os certificados passam a ser validados: um servidor DoH ou site de lista com certificado autoassinado para de funcionar até você desligar a validação em *Configurações > Segurança*, e o painel avisa quando o DoH está falhando. Trocar o login, a senha de OTA ou as chaves de segurança pede a senha atual. Voltar para a 3.2 depois disso zera as configurações.
 
 </details>

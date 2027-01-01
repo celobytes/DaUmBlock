@@ -444,8 +444,7 @@ public:
       f.printf("%s|%s|%d|%s\n", records[i].domain, typeStr, records[i].enabled ? 1 : 0, ipBuf);
     }
     f.close();
-    LittleFS.remove("/local_dns.txt");
-    bool ok = LittleFS.rename("/local_dns.tmp", "/local_dns.txt");
+    bool ok = atomicReplaceFile("/local_dns.tmp", "/local_dns.txt");
     if (gFsMutex) xSemaphoreGive(gFsMutex);
     return ok;
   }
